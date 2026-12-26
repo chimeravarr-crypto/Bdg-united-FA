@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Absensi & Rapor Siswa — Akademi 1 Semester</title>
+  <link rel="icon" type="image/png" href="assets/logo-badung-united.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -183,8 +184,11 @@
       <div id="loginSyncStatus" class="text-[11px] font-medium text-center px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600">
         Menghubungkan ke Cloud Google Sheets...
       </div>
-      <div class="text-[11px] text-slate-400 text-center pt-1 border-t border-slate-100">
-        Akun awal: <strong>admin</strong> • PIN: <strong>1234</strong><br/>(Akun pelatih yang dibuat admin otomatis tersinkron ke semua HP)
+      <div class="text-[11px] text-slate-400 text-center pt-1 border-t border-slate-100 space-y-2">
+        <div>Akun awal: <strong>admin</strong> • PIN: <strong>1234</strong><br/>(Akun pelatih yang dibuat admin otomatis tersinkron ke semua HP)</div>
+        <a href="daftar.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-semibold text-xs transition">
+          <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Formulir Pendaftaran Siswa Baru &rarr;
+        </a>
       </div>
     </div>
   </div>
@@ -245,6 +249,10 @@
         </button>
         <button data-tab="siswa" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
           <i data-lucide="users" class="w-4 h-4"></i> Data Siswa
+        </button>
+        <button data-tab="pendaftaran" data-admin-only="1" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="user-check" class="w-4 h-4"></i> Pendaftar Baru
+          <span id="navPendingBadge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-extrabold leading-none">0</span>
         </button>
         <button data-tab="alumni" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
           <i data-lucide="graduation-cap" class="w-4 h-4"></i> Alumni
@@ -335,6 +343,19 @@
             <div class="min-w-0">
               <div data-beranda-base-title="Data Siswa" class="text-base sm:text-lg font-extrabold text-slate-900">6. Data Siswa</div>
               <p id="berandaSiswaDesc" class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Tambah/edit pemain (KU-4 s/d KU-21), cetak Kartu Member, &amp; kelulusan.</p>
+            </div>
+          </button>
+
+          <button type="button" data-go-tab="pendaftaran" data-admin-only="1" class="beranda-card text-left bg-white hover:bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 shadow-sm flex items-start gap-4 transition relative">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-800 text-amber-300 flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="user-check" class="w-7 h-7"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <div data-beranda-base-title="Pendaftar Baru (ACC)" class="text-base sm:text-lg font-extrabold text-slate-900">7. Pendaftar Baru (ACC)</div>
+                <span id="berandaPendingBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold shrink-0">0 Baru</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Verifikasi &amp; ACC pendaftar dari website pendaftaran sebelum masuk Data Siswa.</p>
             </div>
           </button>
         </div>
@@ -829,7 +850,92 @@
         <div id="alumniList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </div>
     </section>
+
+    <!-- TAB 7: PENDAFTAR BARU (VERIFIKASI & ACC ADMIN) -->
+    <section id="view-pendaftaran" class="tab-view hidden space-y-4">
+      <!-- Registration Link & Sync Toolbar -->
+      <div class="bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3 border border-amber-400/30">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Website Pendaftaran Online Terintegrasi</div>
+            <h2 class="text-base sm:text-lg font-extrabold text-white mt-0.5">Verifikasi &amp; ACC Pendaftar Baru</h2>
+            <p class="text-xs text-emerald-100 mt-0.5">Bagikan link formulir di bawah ke orang tua. Pendaftar baru masuk ke antrean ini hingga Admin menekan <strong>ACC</strong>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="btnRefreshRegistrations" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold flex items-center gap-1.5 transition shadow-sm">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Pendaftar Baru
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-emerald-950/60 border border-emerald-600/40 rounded-xl p-2.5">
+          <input id="regFormPublicUrl" type="text" readonly class="flex-1 bg-transparent text-xs sm:text-sm font-mono text-amber-200 focus:outline-none px-1.5 truncate" value="daftar.html" />
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button" id="btnCopyRegUrl" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Link
+            </button>
+            <a id="btnOpenRegPage" href="daftar.html" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Buka Form
+            </a>
+            <button type="button" id="btnShareRegWa" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-bold flex items-center gap-1 transition">
+              <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Bagikan WA
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Banner Konfirmasi Setelah ACC -->
+      <div id="lastApprovedBanner" class="hidden bg-emerald-50 border border-emerald-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-emerald-800 uppercase tracking-wide">Siswa Baru Berhasil Di-ACC!</div>
+          <div id="lastApprovedSummary" class="text-sm font-extrabold text-slate-900 mt-0.5 truncate"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" id="btnLastApprovedCard" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="id-card" class="w-3.5 h-3.5"></i> Lihat Kartu Member
+          </button>
+          <button type="button" id="btnLastApprovedWa" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Kirim WA ACC ke Ortu
+          </button>
+        </div>
+      </div>
+
+      <!-- Daftar Antrean Pending -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Antrean Menunggu Persetujuan Admin</h3>
+            <p class="text-xs text-slate-500">Periksa foto wajah close-up, tanggal lahir (KU otomatis), posisi, dan kontak sebelum ACC.</p>
+          </div>
+          <span id="pendingRegCountBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold self-start sm:self-auto">
+            0 Menunggu ACC
+          </span>
+        </div>
+
+        <div id="pendingRegistrationList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
   </main>
+
+  <!-- Modal: Perbesar Foto Close-Up Pendaftar -->
+  <div id="regPhotoZoomModal" class="fixed inset-0 bg-slate-900/75 z-[70] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="regPhotoZoomTitle" class="text-sm font-bold text-slate-900 truncate">Foto Close-Up Pendaftar</h3>
+        <button type="button" id="btnCloseRegPhotoZoom" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center">
+        <img id="regPhotoZoomImg" src="" alt="Foto Pendaftar" class="w-full max-h-[65vh] object-contain" />
+      </div>
+      <div class="flex justify-end">
+        <button type="button" id="btnDownloadZoomPhoto" class="w-full py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="download" class="w-4 h-4"></i> Unduh Foto Asli (Tanpa Kompresi)
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Tambah / Edit Siswa -->
   <div id="studentModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4 no-print">
@@ -973,6 +1079,11 @@
             <div>
               <label for="inputSppAmount" class="block text-xs font-semibold text-slate-600 mb-1">Nominal SPP per Bulan (Rp)</label>
               <input id="inputSppAmount" type="number" min="0" step="1" required class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-1">
+              <label for="inputAdminWaPhone" class="block text-xs font-semibold text-emerald-900">No. WhatsApp Admin Pendaftaran (Halaman daftar.html)</label>
+              <input id="inputAdminWaPhone" type="tel" placeholder="Contoh: 081234567890 (kosongkan dulu jika menyusul)" class="w-full text-xs border border-emerald-300 bg-white rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <p class="text-[11px] text-emerald-800">Otomatis dipakai oleh tombol "Hubungi Admin" di website pendaftaran Badung United.</p>
             </div>
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
               <div class="text-xs font-bold text-slate-700">Rekening Pembayaran SPP (Bisa Diganti Kapan Saja)</div>
@@ -1148,9 +1259,12 @@
         <!-- Populated by JS -->
       </div>
 
-      <div class="flex items-center justify-end gap-2">
+      <div class="flex flex-col gap-2">
         <button type="button" id="btnDownloadMemberJpg" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition shadow-sm">
-          <i data-lucide="image-down" class="w-4 h-4"></i> Unduh Kartu Member (.JPG)
+          <i data-lucide="image-down" class="w-4 h-4"></i> Unduh Kartu Member HD (.PNG Tanpa Kompresi)
+        </button>
+        <button type="button" id="btnDownloadMemberOriginalPhoto" class="w-full py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh File Foto Asli Siswa
         </button>
       </div>
     </div>
@@ -1335,12 +1449,15 @@
           defaultCoach: 'Coach Hendra',
           sessionDays: ['Selasa', 'Kamis', 'Sabtu'],
           sppAmount: 150000,
+          adminWaPhone: '',
           bankName: 'BCA',
           bankAccount: '1234567890',
           bankOwner: 'Manajemen Keuangan Badung United',
           syncUrl: DEFAULT_SYNC_URL
         },
         students,
+        pendingRegistrations: [],
+        handledRegistrationIds: [],
         attendance,
         attendanceMeta: {},
         sessionTopics,
@@ -1373,8 +1490,11 @@
             if (!parsed.sppPayments) parsed.sppPayments = {};
             if (!parsed.performanceMonthly) parsed.performanceMonthly = {};
             if (!Array.isArray(parsed.kasTransactions)) parsed.kasTransactions = [];
+            if (!Array.isArray(parsed.pendingRegistrations)) parsed.pendingRegistrations = [];
+            if (!Array.isArray(parsed.handledRegistrationIds)) parsed.handledRegistrationIds = [];
             if (!parsed.attendanceMeta) parsed.attendanceMeta = {};
             if (!parsed.settings.sppAmount) parsed.settings.sppAmount = 150000;
+            if (parsed.settings.adminWaPhone === undefined) parsed.settings.adminWaPhone = '';
             if (parsed.settings.bankName === undefined) parsed.settings.bankName = 'BCA';
             if (parsed.settings.bankAccount === undefined) parsed.settings.bankAccount = '1234567890';
             if (parsed.settings.bankOwner === undefined) parsed.settings.bankOwner = 'Manajemen Keuangan Badung United';
@@ -1438,8 +1558,11 @@
       if (!obj.sppPayments) obj.sppPayments = {};
       if (!obj.performanceMonthly) obj.performanceMonthly = {};
       if (!Array.isArray(obj.kasTransactions)) obj.kasTransactions = [];
+      if (!Array.isArray(obj.pendingRegistrations)) obj.pendingRegistrations = [];
+      if (!Array.isArray(obj.handledRegistrationIds)) obj.handledRegistrationIds = [];
       if (!obj.attendanceMeta) obj.attendanceMeta = {};
       if (!obj.settings.sppAmount) obj.settings.sppAmount = 150000;
+      if (obj.settings.adminWaPhone === undefined) obj.settings.adminWaPhone = '';
       if (obj.settings.bankName === undefined) obj.settings.bankName = 'BCA';
       if (obj.settings.bankAccount === undefined) obj.settings.bankAccount = '1234567890';
       if (obj.settings.bankOwner === undefined) obj.settings.bankOwner = 'Manajemen Keuangan Badung United';
@@ -1459,19 +1582,73 @@
       return obj;
     }
 
+    function updatePendingRegBadges() {
+      const count = Array.isArray(state.pendingRegistrations) ? state.pendingRegistrations.length : 0;
+      const navBadge = document.getElementById('navPendingBadge');
+      const berandaBadge = document.getElementById('berandaPendingBadge');
+      const tabBadge = document.getElementById('pendingRegCountBadge');
+      if (navBadge) {
+        navBadge.textContent = String(count);
+        navBadge.classList.toggle('hidden', count === 0);
+      }
+      if (berandaBadge) {
+        berandaBadge.textContent = `${count} Baru`;
+        berandaBadge.classList.toggle('hidden', count === 0);
+      }
+      if (tabBadge) {
+        tabBadge.textContent = `${count} Menunggu ACC`;
+      }
+    }
+
+    async function mergePendingRegistrationsFromCloud(url) {
+      try {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 4500);
+        const res = await fetch(url, { redirect: 'follow', signal: controller.signal });
+        clearTimeout(t);
+        if (!res.ok) return false;
+        const text = await res.text();
+        const cloudData = JSON.parse(text || '{}');
+        if (!cloudData || !Array.isArray(cloudData.pendingRegistrations)) return false;
+
+        if (!Array.isArray(state.pendingRegistrations)) state.pendingRegistrations = [];
+        if (!Array.isArray(state.handledRegistrationIds)) state.handledRegistrationIds = [];
+        const localIds = new Set(state.pendingRegistrations.map(r => r.id));
+        const handledSet = new Set(state.handledRegistrationIds);
+        let added = 0;
+        cloudData.pendingRegistrations.forEach(reg => {
+          if (reg && reg.id && !localIds.has(reg.id) && !handledSet.has(reg.id)) {
+            state.pendingRegistrations.unshift(reg);
+            localIds.add(reg.id);
+            added++;
+          }
+        });
+        if (added > 0) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          updatePendingRegBadges();
+        }
+        return added > 0;
+      } catch (e) {
+        return false;
+      }
+    }
+
     function scheduleAutoPush() {
       const url = (state.settings && state.settings.syncUrl ? String(state.settings.syncUrl).trim() : '') || DEFAULT_SYNC_URL;
       if (!url.startsWith('https://')) return;
       if (autoPushTimer) clearTimeout(autoPushTimer);
       updateSyncIndicators('syncing', 'Menyimpan perubahan ke Cloud...');
       autoPushTimer = setTimeout(async () => {
+        autoPushTimer = null;
         if (autoPushInFlight) {
           scheduleAutoPush();
           return;
         }
         autoPushInFlight = true;
-        const payload = JSON.stringify(state);
         try {
+          // Gabungkan pendaftar online baru dari Cloud sebelum push agar tidak pernah tertimpa
+          await mergePendingRegistrationsFromCloud(url);
+          const payload = JSON.stringify(state);
           const res = await fetch(url, {
             method: 'POST',
             redirect: 'follow',
@@ -1482,6 +1659,7 @@
           updateSyncIndicators('saved', 'Semua perubahan tersinkron ✓');
         } catch (err) {
           try {
+            const payload = JSON.stringify(state);
             await fetch(url, {
               method: 'POST',
               mode: 'no-cors',
@@ -1521,6 +1699,7 @@
             selectedRaporStudentId = state.students[0]?.id || '';
           }
           renderHeader();
+          updatePendingRegBadges();
           if (getCurrentUser()) {
             switchTab(currentTab);
           }
@@ -1849,12 +2028,17 @@
           ` : ''}
         `;
       }
+      updatePendingRegBadges();
     }
 
     function switchTab(tab) {
       applyFinanceRoleVisibility();
-      if ((tab === 'spp' || tab === 'rapor') && !canViewFinance()) {
-        showToast(tab === 'spp' ? 'Akses keuangan khusus Admin / Kepala Sekolah' : 'Kirim & cetak rapor khusus Admin / Kepala Sekolah');
+      if ((tab === 'spp' || tab === 'rapor' || tab === 'pendaftaran') && !canViewFinance()) {
+        showToast(
+          tab === 'spp'
+            ? 'Akses keuangan khusus Admin / Kepala Sekolah'
+            : (tab === 'pendaftaran' ? 'Verifikasi & ACC pendaftar baru khusus Admin / Kepala Sekolah' : 'Kirim & cetak rapor khusus Admin / Kepala Sekolah')
+        );
         tab = 'beranda';
       }
       currentTab = tab;
@@ -1870,6 +2054,8 @@
         }
       });
 
+      updatePendingRegBadges();
+
       if (tab === 'beranda') renderBerandaView();
       else if (tab === 'absensi') renderAbsensiView();
       else if (tab === 'performa') renderPerformaView();
@@ -1877,6 +2063,7 @@
       else if (tab === 'rekap') renderRekapView();
       else if (tab === 'spp') renderSppView();
       else if (tab === 'siswa') renderSiswaView();
+      else if (tab === 'pendaftaran') renderPendaftaranView();
       else if (tab === 'alumni') renderAlumniView();
 
       if (window.lucide) lucide.createIcons();
@@ -3684,6 +3871,313 @@
       });
     }
 
+    /* ---------------- TAB 7: PENDAFTAR BARU (APPROVAL ADMIN) ---------------- */
+    let lastApprovedStudentId = '';
+
+    function escapeHtmlSafe(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getRegistrationPageUrl() {
+      try {
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+          return new URL('daftar.html', window.location.href).href;
+        }
+      } catch (e) {}
+      return 'https://chimeravarr-crypto.github.io/Bdg-united-FA/daftar.html';
+    }
+
+    function suggestAvailableJerseyNumber(ku) {
+      const used = new Set(
+        state.students
+          .filter(s => !s.lulus && getStudentKu(s) === ku)
+          .map(s => Number(s.no))
+      );
+      for (let n = 1; n <= 99; n++) {
+        if (!used.has(n)) return n;
+      }
+      return Math.floor(Math.random() * 89) + 10;
+    }
+
+    function downloadOriginalPhotoFile(dataUrl, studentName, meta) {
+      if (!dataUrl) {
+        showToast('Belum ada foto untuk diunduh.');
+        return;
+      }
+      const mimeMatch = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+      const mime = (meta && meta.fileType) || (mimeMatch ? mimeMatch[1] : 'image/jpeg');
+      let ext = 'jpg';
+      if (mime.includes('png')) ext = 'png';
+      else if (mime.includes('webp')) ext = 'webp';
+      else if (mime.includes('gif')) ext = 'gif';
+      const safeName = String(studentName || 'pendaftar').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `foto_asli_${safeName || 'siswa'}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast(`Foto asli ${studentName || 'siswa'} diunduh tanpa kompresi!`);
+    }
+
+    function openRegPhotoZoom(title, photoUrl, studentName, meta) {
+      const modal = document.getElementById('regPhotoZoomModal');
+      const img = document.getElementById('regPhotoZoomImg');
+      const titleEl = document.getElementById('regPhotoZoomTitle');
+      if (!modal || !img || !photoUrl) return;
+      titleEl.textContent = title || 'Foto Close-Up Pendaftar';
+      img.src = photoUrl;
+      modal.dataset.photoUrl = photoUrl;
+      modal.dataset.studentName = studentName || 'pendaftar';
+      modal.dataset.photoType = (meta && meta.fileType) || '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function formatRegTimestamp(isoStr) {
+      if (!isoStr) return '-';
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return String(isoStr);
+        return d.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        return String(isoStr);
+      }
+    }
+
+    function renderPendaftaranView() {
+      if (!Array.isArray(state.pendingRegistrations)) state.pendingRegistrations = [];
+      updatePendingRegBadges();
+
+      const regUrl = getRegistrationPageUrl();
+      const urlInput = document.getElementById('regFormPublicUrl');
+      const openLink = document.getElementById('btnOpenRegPage');
+      if (urlInput) urlInput.value = regUrl;
+      if (openLink) openLink.href = regUrl;
+
+      const banner = document.getElementById('lastApprovedBanner');
+      const approvedSt = lastApprovedStudentId ? state.students.find(s => s.id === lastApprovedStudentId) : null;
+      if (banner) {
+        if (approvedSt) {
+          document.getElementById('lastApprovedSummary').textContent = `${approvedSt.nama} (${getStudentKu(approvedSt)} • ${approvedSt.posisi} • #${approvedSt.no} • ${approvedSt.memberNo})`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      const listEl = document.getElementById('pendingRegistrationList');
+      const items = state.pendingRegistrations;
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="col-span-full py-10 px-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 mx-auto flex items-center justify-center">
+              <i data-lucide="inbox" class="w-6 h-6"></i>
+            </div>
+            <div class="text-sm font-bold text-slate-800">Belum ada pendaftar baru yang menunggu ACC</div>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">Bagikan link formulir pendaftaran di atas kepada calon siswa / orang tua, lalu tekan <strong>Cek Pendaftar Baru</strong> untuk menarik antrean terbaru dari Cloud.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = items.map(reg => {
+        const autoKu = reg.tglLahir ? (computeKuFromDob(reg.tglLahir) || reg.ku || 'KU-12') : (reg.ku || 'KU-12');
+        const suggestedNo = suggestAvailableJerseyNumber(autoKu);
+        const safeName = escapeHtmlSafe(reg.nama);
+        const safePos = escapeHtmlSafe(reg.posisi || reg.posisiSingkat || '-');
+        const safeHpSiswa = escapeHtmlSafe(reg.hpSiswa || '-');
+        const safeHpOrtu = escapeHtmlSafe(reg.hpOrtu || '-');
+        const safeCode = escapeHtmlSafe(reg.regCode || reg.id);
+        const dimLabel = (reg.fotoMeta && reg.fotoMeta.width && reg.fotoMeta.height)
+          ? `${reg.fotoMeta.width}×${reg.fotoMeta.height} px (Asli)`
+          : 'Kualitas Asli';
+
+        return `
+          <div class="border border-amber-200 rounded-2xl p-4 bg-amber-50/30 flex flex-col justify-between gap-3.5 shadow-sm" data-reg-card="${escapeHtmlSafe(reg.id)}">
+            <div class="flex items-start gap-3.5">
+              ${reg.foto
+                ? `<button type="button" data-zoom-reg-photo="${escapeHtmlSafe(reg.id)}" title="Klik untuk perbesar foto wajah" class="w-20 h-24 rounded-xl overflow-hidden border-2 border-amber-400 bg-slate-100 shrink-0 shadow-sm hover:opacity-90 transition cursor-zoom-in">
+                     <img src="${reg.foto}" alt="${safeName}" class="w-full h-full object-cover object-top" />
+                   </button>`
+                : `<div class="w-20 h-24 rounded-xl bg-emerald-800 text-amber-200 font-bold text-xs flex items-center justify-center shrink-0">No Foto</div>`
+              }
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold uppercase tracking-wide">Menunggu ACC</span>
+                  <span class="text-[11px] font-mono text-slate-500">${safeCode}</span>
+                </div>
+                <div class="font-extrabold text-base text-slate-900 leading-tight">${safeName}</div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="px-2 py-0.5 rounded-md bg-emerald-700 text-white font-bold">${escapeHtmlSafe(autoKu)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold">${safePos}</span>
+                </div>
+                <div class="text-[11px] text-slate-600">Tgl Lahir: <strong>${formatDobId(reg.tglLahir)}</strong> • Daftar: ${formatRegTimestamp(reg.submittedAt)}</div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1.5">
+              <div class="flex justify-between gap-2"><span class="text-slate-500">No. WA Orang Tua:</span><strong class="text-slate-900">${safeHpOrtu}</strong></div>
+              <div class="flex justify-between gap-2"><span class="text-slate-500">No. Telp Pendaftar (Anak):</span><strong class="text-slate-900">${safeHpSiswa}</strong></div>
+              <div class="flex justify-between gap-2 items-center">
+                <span class="text-slate-500">Foto ID Card:</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-semibold text-emerald-700">${dimLabel}</span>
+                  ${reg.foto ? `<button type="button" data-dl-reg-photo="${escapeHtmlSafe(reg.id)}" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold flex items-center gap-1 transition"><i data-lucide="download" class="w-3 h-3"></i> Unduh Foto Asli</button>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white border border-slate-200 rounded-xl p-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">No. Punggung</label>
+                <input type="number" min="1" max="99" value="${suggestedNo}" data-reg-jersey="${escapeHtmlSafe(reg.id)}" class="w-full text-xs font-bold border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Alamat (Opsional saat ACC)</label>
+                <input type="text" placeholder="Bisa dilengkapi sekarang atau nanti" value="${escapeHtmlSafe(reg.alamat || '')}" data-reg-address="${escapeHtmlSafe(reg.id)}" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-wa-reg="${escapeHtmlSafe(reg.id)}" class="px-2.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center gap-1 transition">
+                  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WA Ortu
+                </button>
+                <button type="button" data-reject-reg="${escapeHtmlSafe(reg.id)}" class="px-2.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center gap-1 transition">
+                  <i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Tolak
+                </button>
+              </div>
+              <button type="button" data-approve-reg="${escapeHtmlSafe(reg.id)}" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-300"></i> ACC &amp; Masuk Data Siswa
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('button[data-zoom-reg-photo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const reg = state.pendingRegistrations.find(r => r.id === btn.dataset.zoomRegPhoto);
+          if (reg && reg.foto) openRegPhotoZoom(`Foto Close-Up: ${reg.nama}`, reg.foto, reg.nama, reg.fotoMeta);
+        });
+      });
+
+      listEl.querySelectorAll('button[data-dl-reg-photo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const reg = state.pendingRegistrations.find(r => r.id === btn.dataset.dlRegPhoto);
+          if (reg && reg.foto) downloadOriginalPhotoFile(reg.foto, reg.nama, reg.fotoMeta);
+        });
+      });
+
+      listEl.querySelectorAll('button[data-wa-reg]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const reg = state.pendingRegistrations.find(r => r.id === btn.dataset.waReg);
+          if (!reg) return;
+          const kuNow = reg.tglLahir ? (computeKuFromDob(reg.tglLahir) || reg.ku) : reg.ku;
+          const msg = `Halo Bapak/Ibu Orang Tua dari *${reg.nama}* (${kuNow}), kami Admin *${state.settings.academyName}*. Kami sudah menerima pendaftaran online Ananda dan ingin melakukan konfirmasi sebelum ACC.`;
+          openWhatsApp(reg.hpOrtu || reg.hpSiswa, msg, 'Nomor WA pendaftar belum terisi.');
+        });
+      });
+
+      listEl.querySelectorAll('button[data-approve-reg]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const regId = btn.dataset.approveReg;
+          const card = listEl.querySelector(`[data-reg-card="${CSS.escape(regId)}"]`);
+          const jerseyEl = card ? card.querySelector(`[data-reg-jersey="${CSS.escape(regId)}"]`) : null;
+          const addrEl = card ? card.querySelector(`[data-reg-address="${CSS.escape(regId)}"]`) : null;
+          const jerseyNo = Math.max(1, Math.min(99, Number(jerseyEl?.value) || 10));
+          const address = (addrEl?.value || '').trim();
+          approvePendingRegistration(regId, jerseyNo, address);
+        });
+      });
+
+      listEl.querySelectorAll('button[data-reject-reg]').forEach(btn => {
+        btn.addEventListener('click', () => rejectPendingRegistration(btn.dataset.rejectReg));
+      });
+    }
+
+    function approvePendingRegistration(regId, jerseyNo, address) {
+      if (!canViewFinance()) {
+        showToast('Hanya Admin / Kepala Sekolah yang dapat meng-ACC pendaftar.');
+        return;
+      }
+      const idx = (state.pendingRegistrations || []).findIndex(r => r.id === regId);
+      if (idx === -1) return;
+      const reg = state.pendingRegistrations[idx];
+      const computedKu = reg.tglLahir ? (computeKuFromDob(reg.tglLahir) || reg.ku || 'KU-12') : (reg.ku || 'KU-12');
+      const newStudentId = 's_' + Date.now();
+      const memberNo = 'BUFA-' + String(Math.floor(100000 + Math.random() * 900000));
+
+      const newStudent = {
+        id: newStudentId,
+        memberNo,
+        nama: reg.nama,
+        tglLahir: reg.tglLahir || '',
+        ku: computedKu,
+        posisi: reg.posisi || 'Gelandang (Midfielder)',
+        no: Number(jerseyNo) || suggestAvailableJerseyNumber(computedKu),
+        alamat: address || reg.alamat || '',
+        hpOrtu: reg.hpOrtu || '',
+        hpSiswa: reg.hpSiswa || '',
+        sppCustom: '',
+        foto: reg.foto || '',
+        fotoMeta: reg.fotoMeta || null
+      };
+
+      state.students.push(newStudent);
+      state.pendingRegistrations.splice(idx, 1);
+      if (!Array.isArray(state.handledRegistrationIds)) state.handledRegistrationIds = [];
+      state.handledRegistrationIds.unshift(reg.id);
+      if (state.handledRegistrationIds.length > 200) {
+        state.handledRegistrationIds = state.handledRegistrationIds.slice(0, 200);
+      }
+
+      lastApprovedStudentId = newStudentId;
+      recordActivity(`ACC pendaftar baru: ${newStudent.nama} (${computedKu} • ${newStudent.memberNo})`);
+      saveState();
+      updatePendingRegBadges();
+      renderPendaftaranView();
+      if (window.lucide) lucide.createIcons();
+      showToast(`${newStudent.nama} resmi di-ACC dan masuk ke Data Siswa!`);
+    }
+
+    async function rejectPendingRegistration(regId) {
+      if (!canViewFinance()) {
+        showToast('Hanya Admin / Kepala Sekolah yang dapat menolak pendaftar.');
+        return;
+      }
+      const idx = (state.pendingRegistrations || []).findIndex(r => r.id === regId);
+      if (idx === -1) return;
+      const reg = state.pendingRegistrations[idx];
+      const ok = await openAppConfirm(
+        'Tolak & Hapus Pendaftaran?',
+        `Data pendaftaran atas nama "${reg.nama}" (${reg.ku || '-'}) akan dihapus dari antrean menunggu ACC.`,
+        'Ya, Hapus Antrean'
+      );
+      if (!ok) return;
+
+      state.pendingRegistrations.splice(idx, 1);
+      if (!Array.isArray(state.handledRegistrationIds)) state.handledRegistrationIds = [];
+      state.handledRegistrationIds.unshift(reg.id);
+      if (state.handledRegistrationIds.length > 200) {
+        state.handledRegistrationIds = state.handledRegistrationIds.slice(0, 200);
+      }
+      recordActivity(`Tolak pendaftar online: ${reg.nama}`);
+      saveState();
+      updatePendingRegBadges();
+      renderPendaftaranView();
+      if (window.lucide) lucide.createIcons();
+      showToast(`Pendaftaran ${reg.nama} dihapus dari antrean.`);
+    }
+
     let pendingStudentPhoto = '';
 
     function renderStudentPhotoPreview(photoData) {
@@ -4528,6 +5022,8 @@
       document.getElementById('inputSemesterName').value = state.settings.semesterName;
       document.getElementById('inputDefaultCoach').value = state.settings.defaultCoach;
       document.getElementById('inputSppAmount').value = state.settings.sppAmount || 150000;
+      const adminWaEl = document.getElementById('inputAdminWaPhone');
+      if (adminWaEl) adminWaEl.value = state.settings.adminWaPhone || '';
       document.getElementById('inputBankName').value = state.settings.bankName || '';
       document.getElementById('inputBankAccount').value = state.settings.bankAccount || '';
       document.getElementById('inputBankOwner').value = state.settings.bankOwner || '';
@@ -4698,30 +5194,14 @@
     document.getElementById('btnCloseStudentModal').addEventListener('click', closeStudentModal);
     document.getElementById('btnCancelStudentModal').addEventListener('click', closeStudentModal);
 
+    // Simpan foto asli tanpa kompresi agar wajah pada Kartu Member tetap tajam
     document.getElementById('inputStudentPhoto').addEventListener('change', e => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 640;
-          const scale = Math.min(maxDim / img.width, maxDim / img.height, 1);
-          const w = Math.round(img.width * scale);
-          const h = Math.round(img.height * scale);
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, w, h);
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, 0, 0, w, h);
-          pendingStudentPhoto = canvas.toDataURL('image/jpeg', 0.90);
-          renderStudentPhotoPreview(pendingStudentPhoto);
-        };
-        img.src = ev.target.result;
+        pendingStudentPhoto = ev.target.result;
+        renderStudentPhotoPreview(pendingStudentPhoto);
       };
       reader.readAsDataURL(file);
     });
@@ -4734,16 +5214,25 @@
 
     function updateDobKuHint(dobVal) {
       const hint = document.getElementById('dobKuHint');
+      const kuSelect = document.getElementById('inputStudentKu');
       if (!dobVal) {
-        hint.textContent = 'Isi tanggal lahir agar KU otomatis naik saat pergantian tahun.';
+        if (kuSelect) {
+          kuSelect.disabled = false;
+          kuSelect.classList.remove('bg-emerald-50', 'text-emerald-900', 'font-bold', 'cursor-not-allowed');
+        }
+        hint.textContent = 'Isi tanggal lahir agar KU otomatis terkunci dan naik saat pergantian tahun.';
         return;
       }
       const yearNow = new Date().getFullYear();
       const birthYear = Number(String(dobVal).split('-')[0]);
       const autoKu = computeKuFromDob(dobVal, yearNow);
       if (autoKu) {
-        document.getElementById('inputStudentKu').value = autoKu;
-        hint.textContent = `Otomatis: ${autoKu} (kelahiran ${birthYear}, usia ${yearNow - birthYear} thn di ${yearNow})`;
+        if (kuSelect) {
+          kuSelect.value = autoKu;
+          kuSelect.disabled = true;
+          kuSelect.classList.add('bg-emerald-50', 'text-emerald-900', 'font-bold', 'cursor-not-allowed');
+        }
+        hint.textContent = `Otomatis & Terkunci: ${autoKu} (kelahiran ${birthYear}, usia ${yearNow - birthYear} thn di ${yearNow})`;
       }
     }
 
@@ -4805,6 +5294,8 @@
       state.settings.semesterName = document.getElementById('inputSemesterName').value.trim() || state.settings.semesterName;
       state.settings.defaultCoach = document.getElementById('inputDefaultCoach').value.trim() || state.settings.defaultCoach;
       state.settings.sppAmount = Number(document.getElementById('inputSppAmount').value) || 150000;
+      const adminWaInput = document.getElementById('inputAdminWaPhone');
+      if (adminWaInput) state.settings.adminWaPhone = adminWaInput.value.trim();
       state.settings.bankName = document.getElementById('inputBankName').value.trim();
       state.settings.bankAccount = document.getElementById('inputBankAccount').value.trim();
       state.settings.bankOwner = document.getElementById('inputBankOwner').value.trim();
@@ -4842,9 +5333,10 @@
         return;
       }
       state.settings.syncUrl = url;
-      saveState();
+      saveState(true);
       renderHeader();
       showToast('Mengirim data ke Google Sheets...');
+      await mergePendingRegistrationsFromCloud(url);
       const payload = JSON.stringify(state);
       try {
         const res = await fetch(url, {
@@ -4855,7 +5347,7 @@
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         recordActivity('Kirim data ke Cloud (Google Sheets)');
-        saveState();
+        saveState(true);
         showToast('Data berhasil dikirim ke Cloud!');
       } catch (err) {
         try {
@@ -4867,7 +5359,7 @@
           });
           showToast('Permintaan kirim terkirim! Cek isi Google Sheets atau coba Ambil dari Cloud.');
         } catch (err2) {
-          showToast('Gagal kirim: buka aplikasi via HTTPS (Netlify Drop) atau cek koneksi.');
+          showToast('Gagal kirim: buka aplikasi via HTTPS atau cek koneksi.');
         }
       }
     }
@@ -4888,25 +5380,18 @@
           showToast('Google Sheets masih kosong. Tekan Kirim ke Cloud dulu.');
           return;
         }
-        state = data;
-        if (!state.sppPayments) state.sppPayments = {};
-        if (!Array.isArray(state.kasTransactions)) state.kasTransactions = [];
-        if (!state.attendanceMeta) state.attendanceMeta = {};
-        if (!Array.isArray(state.users) || state.users.length === 0) {
-          state.users = [{ id: 'u_admin', nama: 'Admin / Kepala Pelatih', username: 'admin', pin: '1234', role: 'Admin' }];
-        }
-        if (!Array.isArray(state.activityLog)) state.activityLog = [];
-        if (!state.settings.syncUrl) state.settings.syncUrl = url;
+        state = normalizeStateObj(data, url);
         saveState(true);
         selectedPerfStudentId = state.students[0]?.id || '';
         selectedRaporStudentId = state.students[0]?.id || '';
         renderHeader();
+        updatePendingRegBadges();
         closeSettingsModal();
         switchTab(currentTab);
         showToast('Data berhasil disinkronkan dari Cloud!');
       } catch (err) {
         if (window.location.protocol === 'content:' || window.location.protocol === 'file:') {
-          showToast('Browser lokal memblokir tarik data. Buka file lewat HTTPS (Netlify Drop) atau gunakan Backup JSON.');
+          showToast('Browser lokal memblokir tarik data. Buka file lewat HTTPS atau gunakan Backup JSON.');
         } else {
           showToast('Gagal ambil dari Cloud: ' + (err.message || 'periksa URL & akses Anyone'));
         }
@@ -4916,6 +5401,69 @@
     document.getElementById('btnSyncPush').addEventListener('click', pushToCloud);
     document.getElementById('btnSyncPull').addEventListener('click', pullFromCloud);
     document.getElementById('btnQuickSync').addEventListener('click', () => autoPullFromCloud(false));
+
+    // Event Listeners untuk Tab Pendaftar Baru & Zoom Foto
+    document.getElementById('btnRefreshRegistrations').addEventListener('click', async () => {
+      showToast('Memeriksa pendaftar baru dari Cloud...');
+      await autoPullFromCloud(false);
+      renderPendaftaranView();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('btnCopyRegUrl').addEventListener('click', () => {
+      const regUrl = getRegistrationPageUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(regUrl).then(() => showToast('Link formulir pendaftaran berhasil disalin!')).catch(() => {
+          const inp = document.getElementById('regFormPublicUrl');
+          if (inp) { inp.select(); document.execCommand('copy'); }
+          showToast('Link formulir disalin!');
+        });
+      } else {
+        const inp = document.getElementById('regFormPublicUrl');
+        if (inp) { inp.select(); document.execCommand('copy'); }
+        showToast('Link formulir disalin!');
+      }
+    });
+
+    document.getElementById('btnShareRegWa').addEventListener('click', () => {
+      const regUrl = getRegistrationPageUrl();
+      const shareText = `Halo Bapak/Ibu! Pendaftaran siswa baru *${state.settings.academyName}* (KU-6 s/d KU-20) kini bisa dilakukan secara online melalui link berikut:\n\n${regUrl}\n\nSilakan lengkapi data & unggah foto wajah close-up untuk pembuatan Kartu Member. Terima kasih!`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
+    });
+
+    document.getElementById('btnLastApprovedCard').addEventListener('click', () => {
+      const st = state.students.find(s => s.id === lastApprovedStudentId);
+      if (st) openMemberCardModal(st);
+    });
+
+    document.getElementById('btnLastApprovedWa').addEventListener('click', () => {
+      const st = state.students.find(s => s.id === lastApprovedStudentId);
+      if (!st) return;
+      const msg = `Halo Bapak/Ibu Orang Tua dari *${st.nama}*,\n\nSelamat! Pendaftaran Ananda di *${state.settings.academyName}* telah *DISETUJUI (ACC)* oleh Admin.\n\n• Kelompok Usia: *${getStudentKu(st)}*\n• Posisi: ${st.posisi}\n• Nomor Punggung: *#${st.no}*\n• Member ID: *${st.memberNo}*\n\nSampai jumpa di lapangan latihan!`;
+      openWhatsApp(st.hpOrtu || st.hpSiswa, msg, 'Nomor WA orang tua belum tersedia.');
+    });
+
+    document.getElementById('btnCloseRegPhotoZoom').addEventListener('click', () => {
+      const modal = document.getElementById('regPhotoZoomModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('btnDownloadZoomPhoto').addEventListener('click', () => {
+      const modal = document.getElementById('regPhotoZoomModal');
+      if (modal && modal.dataset.photoUrl) {
+        downloadOriginalPhotoFile(modal.dataset.photoUrl, modal.dataset.studentName || 'pendaftar', { fileType: modal.dataset.photoType || '' });
+      }
+    });
+
+    document.getElementById('btnDownloadMemberOriginalPhoto').addEventListener('click', () => {
+      const st = state.students.find(s => s.id === activeMemberStudentId);
+      if (st && st.foto) {
+        downloadOriginalPhotoFile(st.foto, st.nama, st.fotoMeta);
+      } else {
+        showToast('Siswa ini belum memiliki foto.');
+      }
+    });
 
     document.getElementById('btnExportJson').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -5148,10 +5696,14 @@
       const safeNama = String(st.nama || '').toUpperCase();
       const numLabel = st.no !== undefined && st.no !== null && String(st.no).trim() !== '' ? String(st.no).trim() : '0';
 
+      const dpr = 2;
       const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
       const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       // Base deep emerald gradient
       const bgGrad = ctx.createLinearGradient(0, 0, W, bodyH);
@@ -5303,7 +5855,10 @@
         const scale = Math.max(pw / photoImg.width, ph / photoImg.height);
         const dw = photoImg.width * scale;
         const dh = photoImg.height * scale;
-        ctx.drawImage(photoImg, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+        const dy = dh > ph ? py + (ph - dh) * 0.2 : py + (ph - dh) / 2;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(photoImg, px + (pw - dw) / 2, dy, dw, dh);
         ctx.restore();
       } else {
         ctx.save();
@@ -5454,15 +6009,15 @@
         } catch (err) {}
       }
 
-      const jpgUrl = canvas.toDataURL('image/jpeg', 0.95);
+      const pngUrl = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       const safeName = st.nama.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      a.href = jpgUrl;
-      a.download = `kartu_member_${safeName}.jpg`;
+      a.href = pngUrl;
+      a.download = `kartu_member_${safeName}_HD.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      showToast(`Kartu member JPG ${st.nama} diunduh`);
+      showToast(`Kartu member HD (PNG tanpa kompresi) ${st.nama} diunduh`);
     }
 
     function markAttendanceByMemberCode(code) {
@@ -6363,6 +6918,7 @@
     initWeekSelector();
     initSppMonthSelector();
     renderHeader();
+    updatePendingRegBadges();
     switchTab('beranda');
     ensureLoginUI();
     autoPullFromCloud(false);
@@ -6371,6 +6927,11 @@
         autoPullFromCloud(true);
       }
     });
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && getCurrentUser()) {
+        autoPullFromCloud(true);
+      }
+    }, 60000);
   </script>
 
 
