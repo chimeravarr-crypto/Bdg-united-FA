@@ -147,29 +147,15 @@ function setCloudChip(status, text) {
   }
 }
 
-/* ---------------- Cek Koneksi & Ambil Nomor WA Admin dari Cloud ---------------- */
-async function initCloudConnection() {
-  setCloudChip('checking', 'Menghubungkan sistem...');
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
-    const res = await fetch(CONFIG.SYNC_URL, { redirect: 'follow', signal: controller.signal });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const text = await res.text();
-    const data = JSON.parse(text || '{}');
-    if (data && Array.isArray(data.students)) {
-      if (data.settings && data.settings.adminWaPhone && normalizeWaNumber(data.settings.adminWaPhone)) {
-        activeAdminWa = data.settings.adminWaPhone;
-        updateAdminWaUI();
-      }
-      setCloudChip('connected', 'Terhubung ke Aplikasi Badung United');
-      return;
-    }
-    setCloudChip('offline', 'Sistem Belum Siap');
-  } catch (err) {
-    setCloudChip('offline', 'Cek Koneksi Internet');
+/* ---------------- Status Siap Formulir (Tanpa Tarik Database Berat di Awal) ---------------- */
+function initCloudConnection() {
+  // Hindari mengunduh seluruh database + foto siswa saat halaman baru dibuka agar formulir langsung cepat.
+  // Sinkronisasi Cloud terbaru tetap dijalankan secara aman tepat saat tombol Kirim ditekan.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setCloudChip('offline', 'Offline — Cek Internet');
+    return;
   }
+  setCloudChip('connected', 'Siap Mengirim ke Sistem Akademi');
 }
 
 /* ---------------- Update KU Otomatis (Read-Only) ---------------- */
@@ -297,8 +283,8 @@ function updateLiveCardPreview() {
 
 /* ---------------- Submit Pendaftaran ke Cloud (Aman Tanpa Menimpa Data) ---------------- */
 async function submitRegistrationToCloud(regObj) {
-  // Langkah 1: Ambil state terbaru dari Google Apps Script
-  const getRes = await fetch(CONFIG.SYNC_URL, { redirect: 'follow' });
+  // Langkah 1: Ambil state terbaru dari Google Apps Script (tanpa cache browser)
+  const getRes = await fetch(CONFIG.SYNC_URL, { redirect: 'follow', cache: 'no-store' });
   if (!getRes.ok) {
     throw new Error(`Server belum merespons (HTTP ${getRes.status}).`);
   }

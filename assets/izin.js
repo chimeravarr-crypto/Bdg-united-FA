@@ -195,9 +195,9 @@ function clearRememberedMember() {
 /* ---------------- Cloud Fetch ---------------- */
 async function fetchCloudState() {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
+  const timer = setTimeout(() => controller.abort(), 20000);
   try {
-    const res = await fetch(LEAVE_CONFIG.SYNC_URL, { redirect: 'follow', signal: controller.signal });
+    const res = await fetch(LEAVE_CONFIG.SYNC_URL, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
     clearTimeout(timer);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const text = await res.text();

@@ -170,22 +170,27 @@
       <form id="loginForm" class="space-y-3">
         <div>
           <label for="loginUsername" class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
-          <input id="loginUsername" type="text" required autocomplete="username" placeholder="Contoh: admin" class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="loginUsername" type="text" required autocomplete="username" placeholder="Masukkan username" class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-400" />
         </div>
         <div>
           <label for="loginPin" class="block text-xs font-semibold text-slate-600 mb-1">PIN / Password</label>
-          <input id="loginPin" type="password" required autocomplete="current-password" placeholder="Masukkan PIN" class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="loginPin" type="password" required autocomplete="current-password" placeholder="Masukkan PIN / Password" class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-400" />
         </div>
         <div id="loginErrorMsg" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
-          Masuk ke Aplikasi
+        <button type="submit" id="btnLoginSubmit" disabled class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white text-sm font-bold shadow-sm transition">
+          Menghubungkan ke Cloud...
         </button>
       </form>
-      <div id="loginSyncStatus" class="text-[11px] font-medium text-center px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600">
-        Menghubungkan ke Cloud Google Sheets...
+      <div class="space-y-2">
+        <div id="loginSyncStatus" class="text-[11px] font-medium text-center px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
+          Menghubungkan ke Cloud Google Sheets...
+        </div>
+        <button type="button" id="btnRetryLoginSync" class="hidden w-full py-2 px-3 rounded-xl border border-emerald-600 text-emerald-800 hover:bg-emerald-50 text-xs font-bold transition">
+          Muat Ulang Koneksi Cloud
+        </button>
       </div>
-      <div class="text-[11px] text-slate-400 text-center pt-1 border-t border-slate-100 space-y-2">
-        <div>Akun awal: <strong>admin</strong> • PIN: <strong>1234</strong><br/>(Akun pelatih yang dibuat admin otomatis tersinkron ke semua HP)</div>
+      <div class="text-[11px] text-slate-400 text-center pt-2 border-t border-slate-100 space-y-2">
+        <div>Portal khusus Pelatih &amp; Admin • Akun &amp; PIN tersinkron otomatis dari Cloud Google Sheets.</div>
         <div class="grid grid-cols-1 gap-1.5">
           <a href="daftar.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-semibold text-xs transition">
             <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Formulir Pendaftaran Siswa Baru &rarr;
@@ -1484,6 +1489,13 @@
                   <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i> Ambil dari Cloud
                 </button>
               </div>
+              <div id="cloudPayloadInfoCard" class="bg-white/90 border border-blue-200 rounded-lg p-2.5 text-[11px] text-slate-600 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-800">Ukuran Data Cloud Saat Ini:</span>
+                  <span id="cloudPayloadTotalBadge" class="font-extrabold text-blue-800">—</span>
+                </div>
+                <div id="cloudPayloadBreakdown" class="text-[10px] text-slate-500">Menghitung ukuran data &amp; foto...</div>
+              </div>
             </div>
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
               <div class="text-xs font-bold text-slate-800">Backup &amp; Restore Manual (.JSON)</div>
@@ -1826,6 +1838,45 @@
     }
 
     const DEFAULT_ADMIN_WA = '62895386867457';
+    let hasCloudVerifiedData = false;
+    let cloudAuthSyncedThisLoad = false;
+    let cloudPullInFlightPromise = null;
+    let lastCloudPullAt = 0;
+
+    // State kosong aman saat pertama kali dibuka di HP baru / Incognito (tanpa akun backdoor 1234)
+    function createEmptyBootState() {
+      return {
+        settings: {
+          academyName: 'Badung United Football Academy',
+          semesterName: 'Semester Ganjil 2026',
+          defaultCoach: 'Coach Hendra',
+          sessionDays: ['Selasa', 'Kamis', 'Sabtu'],
+          sppAmount: 150000,
+          adminWaPhone: DEFAULT_ADMIN_WA,
+          bankName: 'BCA',
+          bankAccount: '1234567890',
+          bankOwner: 'Manajemen Keuangan Badung United',
+          syncUrl: DEFAULT_SYNC_URL
+        },
+        students: [],
+        pendingRegistrations: [],
+        handledRegistrationIds: [],
+        leaveRequests: [],
+        handledLeaveIds: [],
+        tournaments: [],
+        attendance: {},
+        attendanceMeta: {},
+        sessionTopics: {},
+        performance: {},
+        performanceMonthly: {},
+        sppPayments: {},
+        kasTransactions: [],
+        users: [],
+        activityLog: [],
+        _cloudSyncedAt: null
+      };
+    }
+
     let state = loadState();
     let currentTab = 'absensi';
     let selectedWeek = 1;
@@ -1841,6 +1892,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.students)) {
+            if (!parsed.settings) parsed.settings = {};
             if (!parsed.sppPayments) parsed.sppPayments = {};
             if (!parsed.performanceMonthly) parsed.performanceMonthly = {};
             if (!Array.isArray(parsed.kasTransactions)) parsed.kasTransactions = [];
@@ -1851,30 +1903,50 @@
             if (!Array.isArray(parsed.tournaments)) parsed.tournaments = [];
             if (!parsed.attendanceMeta) parsed.attendanceMeta = {};
             if (!parsed.settings.sppAmount) parsed.settings.sppAmount = 150000;
-            if (!parsed.settings.adminWaPhone || !String(parsed.settings.adminWaPhone).trim()) parsed.settings.adminWaPhone = '62895386867457';
+            if (!parsed.settings.adminWaPhone || !String(parsed.settings.adminWaPhone).trim()) parsed.settings.adminWaPhone = DEFAULT_ADMIN_WA;
             if (parsed.settings.bankName === undefined) parsed.settings.bankName = 'BCA';
             if (parsed.settings.bankAccount === undefined) parsed.settings.bankAccount = '1234567890';
             if (parsed.settings.bankOwner === undefined) parsed.settings.bankOwner = 'Manajemen Keuangan Badung United';
             if (!parsed.settings.syncUrl || !String(parsed.settings.syncUrl).trim() || String(parsed.settings.syncUrl).includes('AKfycbwINXNTkPtwrypfiXU6FKQqxU94yeiPy_4-vtupEfu8dBYbQ5JaekrT64bWCU3gWuBF')) parsed.settings.syncUrl = DEFAULT_SYNC_URL;
-            if (!Array.isArray(parsed.users) || parsed.users.length === 0) {
-              parsed.users = [{ id: 'u_admin', nama: 'Admin / Kepala Pelatih', username: 'admin', pin: '1234', role: 'Admin' }];
-            }
+            if (!Array.isArray(parsed.users)) parsed.users = [];
             if (!Array.isArray(parsed.activityLog)) parsed.activityLog = [];
             parsed.students.forEach(s => {
               if (!s.memberNo) s.memberNo = 'BUFA-' + String(Math.floor(100000 + Math.random() * 900000));
               if (s.alamat === undefined) s.alamat = '';
             });
-            return parsed;
+            // Hanya anggap cache HP terpercaya jika benar-benar pernah sinkron dari Cloud Google Sheets
+            if (parsed._cloudSyncedAt && parsed.users.length > 0) {
+              hasCloudVerifiedData = true;
+              return parsed;
+            }
           }
         }
       } catch (e) {}
-      return createInitialState();
+      hasCloudVerifiedData = false;
+      return createEmptyBootState();
     }
 
     let autoPushTimer = null;
     let autoPushInFlight = false;
     let initialPullDone = false;
     let lastSyncState = 'idle'; // 'idle' | 'syncing' | 'saved' | 'offline'
+
+    function setLoginFormLocked(locked, buttonText = '') {
+      const btn = document.getElementById('btnLoginSubmit');
+      const uInp = document.getElementById('loginUsername');
+      const pInp = document.getElementById('loginPin');
+      if (btn) {
+        btn.disabled = Boolean(locked);
+        btn.textContent = buttonText || (locked ? 'Menghubungkan ke Cloud...' : 'Masuk ke Aplikasi');
+      }
+      if (uInp) uInp.disabled = Boolean(locked);
+      if (pInp) pInp.disabled = Boolean(locked);
+    }
+
+    function setRetryLoginSyncVisible(visible) {
+      const btn = document.getElementById('btnRetryLoginSync');
+      if (btn) btn.classList.toggle('hidden', !visible);
+    }
 
     function updateSyncIndicators(status, text) {
       lastSyncState = status;
@@ -1888,7 +1960,7 @@
           loginEl.textContent = text || 'Terhubung ke Cloud • Akun & data terbaru ✓';
         } else if (status === 'offline') {
           loginEl.className = 'text-[11px] font-medium text-center px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200';
-          loginEl.textContent = text || 'Mode offline (memakai data tersimpan di HP)';
+          loginEl.textContent = text || 'Belum terhubung ke Cloud (periksa internet)';
         }
       }
       const btn = document.getElementById('btnQuickSync');
@@ -1907,6 +1979,48 @@
           btn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-bold flex items-center gap-1.5 transition';
           if (span) span.textContent = 'Sinkron';
         }
+      }
+    }
+
+    function formatByteSize(bytes) {
+      if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderCloudPayloadDiagnostics() {
+      const totalBadge = document.getElementById('cloudPayloadTotalBadge');
+      const breakdownEl = document.getElementById('cloudPayloadBreakdown');
+      if (!totalBadge || !breakdownEl) return;
+      try {
+        const fullJson = JSON.stringify(state);
+        const totalBytes = new Blob([fullJson]).size;
+        let studentPhotoBytes = 0;
+        let studentPhotoCount = 0;
+        (state.students || []).forEach(s => {
+          if (s && s.foto) {
+            studentPhotoBytes += s.foto.length;
+            studentPhotoCount += 1;
+          }
+        });
+        let pendingPhotoBytes = 0;
+        let pendingPhotoCount = 0;
+        (state.pendingRegistrations || []).forEach(r => {
+          if (r && r.foto) {
+            pendingPhotoBytes += r.foto.length;
+            pendingPhotoCount += 1;
+          }
+        });
+        const totalPhotoBytes = studentPhotoBytes + pendingPhotoBytes;
+        const textOnlyBytes = Math.max(0, totalBytes - totalPhotoBytes);
+        totalBadge.textContent = formatByteSize(totalBytes);
+        totalBadge.className = totalBytes > 4 * 1024 * 1024
+          ? 'font-extrabold text-amber-700'
+          : 'font-extrabold text-emerald-700';
+        breakdownEl.textContent = `Teks/absensi/jadwal: ${formatByteSize(textOnlyBytes)} • Foto HD (${studentPhotoCount} siswa + ${pendingPhotoCount} pendaftar): ${formatByteSize(totalPhotoBytes)}`;
+      } catch (e) {
+        totalBadge.textContent = '—';
+        breakdownEl.textContent = 'Tidak dapat menghitung ukuran data.';
       }
     }
 
@@ -1929,8 +2043,8 @@
       if (!obj.settings.syncUrl || !String(obj.settings.syncUrl).trim()) {
         obj.settings.syncUrl = fallbackUrl || DEFAULT_SYNC_URL;
       }
-      if (!Array.isArray(obj.users) || obj.users.length === 0) {
-        obj.users = [{ id: 'u_admin', nama: 'Admin / Kepala Pelatih', username: 'admin', pin: '1234', role: 'Admin' }];
+      if (!Array.isArray(obj.users)) {
+        obj.users = [];
       }
       if (!Array.isArray(obj.activityLog)) obj.activityLog = [];
       if (Array.isArray(obj.students)) {
@@ -1999,16 +2113,21 @@
       }
     }
 
-    async function mergePendingRegistrationsFromCloud(url) {
+    async function mergePendingRegistrationsFromCloud(url, forceMerge = false) {
+      // Hemat bandwidth & percepat simpan: lewati unduh ulang jika baru saja tarik Cloud < 20 detik lalu
+      if (!forceMerge && lastCloudPullAt > 0 && (Date.now() - lastCloudPullAt) < 20000) {
+        return false;
+      }
       try {
         const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 4500);
-        const res = await fetch(url, { redirect: 'follow', signal: controller.signal });
+        const t = setTimeout(() => controller.abort(), 12000);
+        const res = await fetch(url, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
         clearTimeout(t);
         if (!res.ok) return false;
         const text = await res.text();
         const cloudData = JSON.parse(text || '{}');
         if (!cloudData || typeof cloudData !== 'object') return false;
+        lastCloudPullAt = Date.now();
 
         let added = 0;
 
@@ -2043,7 +2162,7 @@
         }
 
         if (added > 0) {
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          saveLocalCacheSafe();
           updatePendingRegBadges();
         }
         return added > 0;
@@ -2053,20 +2172,24 @@
     }
 
     function scheduleAutoPush() {
+      // Keamanan ketat: JANGAN PERNAH push ke Cloud jika belum login atau belum tersinkron dari Cloud!
+      if (!hasCloudVerifiedData || !getCurrentUser()) return;
       const url = (state.settings && state.settings.syncUrl ? String(state.settings.syncUrl).trim() : '') || DEFAULT_SYNC_URL;
       if (!url.startsWith('https://')) return;
       if (autoPushTimer) clearTimeout(autoPushTimer);
       updateSyncIndicators('syncing', 'Menyimpan perubahan ke Cloud...');
+      // Debounce 3 detik agar beberapa klik absensi/nilai beruntun dikirim sekaligus dalam 1 paket
       autoPushTimer = setTimeout(async () => {
         autoPushTimer = null;
+        if (!hasCloudVerifiedData || !getCurrentUser()) return;
         if (autoPushInFlight) {
           scheduleAutoPush();
           return;
         }
         autoPushInFlight = true;
         try {
-          // Gabungkan pendaftar online baru dari Cloud sebelum push agar tidak pernah tertimpa
-          await mergePendingRegistrationsFromCloud(url);
+          // Gabungkan pendaftar/izin online baru dari Cloud sebelum push agar tidak pernah tertimpa
+          await mergePendingRegistrationsFromCloud(url, false);
           const payload = JSON.stringify(state);
           const res = await fetch(url, {
             method: 'POST',
@@ -2075,6 +2198,7 @@
             body: payload
           });
           if (!res.ok) throw new Error('HTTP ' + res.status);
+          lastCloudPullAt = Date.now();
           updateSyncIndicators('saved', 'Semua perubahan tersinkron ✓');
         } catch (err) {
           try {
@@ -2092,58 +2216,125 @@
         } finally {
           autoPushInFlight = false;
         }
-      }, 1500);
+      }, 3000);
     }
 
-    async function autoPullFromCloud(silent = false) {
+    async function autoPullFromCloud(silent = false, force = false) {
       const url = (state.settings && state.settings.syncUrl ? String(state.settings.syncUrl).trim() : '') || DEFAULT_SYNC_URL;
       if (!url.startsWith('https://')) {
         initialPullDone = true;
-        return;
+        return { ok: false, reason: 'invalid_url' };
       }
-      if (autoPushInFlight || autoPushTimer) return;
-      if (!silent) updateSyncIndicators('syncing', 'Menyinkronkan akun & data dari Cloud...');
-      try {
-        const res = await fetch(url, { redirect: 'follow' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const text = await res.text();
-        const data = JSON.parse(text || '{}');
-        if (data && Array.isArray(data.students)) {
-          state = normalizeStateObj(data, url);
-          saveState(true);
-          if (!state.students.some(s => s.id === selectedPerfStudentId)) {
-            selectedPerfStudentId = state.students[0]?.id || '';
-          }
-          if (!state.students.some(s => s.id === selectedRaporStudentId)) {
-            selectedRaporStudentId = state.students[0]?.id || '';
-          }
-          renderHeader();
-          updatePendingRegBadges();
-          if (getCurrentUser()) {
-            switchTab(currentTab);
-          }
-          updateSyncIndicators('saved', 'Terhubung ke Cloud • Akun & data terbaru ✓');
-        } else {
-          // Cloud sheet empty on first use — keep local state and push initial snapshot later
-          updateSyncIndicators('saved', 'Cloud siap (belum ada data di Sheets)');
+      if (autoPushInFlight || autoPushTimer) {
+        return { ok: false, reason: 'push_pending' };
+      }
+      // Jangan unduh ulang di background jika baru saja sinkron < 45 detik lalu
+      if (!force && silent && lastCloudPullAt > 0 && (Date.now() - lastCloudPullAt) < 45000) {
+        return { ok: true, skipped: true };
+      }
+      // Jika sudah ada proses tarik Cloud yang sedang berjalan, tunggu proses yang sama agar tidak dobel
+      if (cloudPullInFlightPromise) {
+        return cloudPullInFlightPromise;
+      }
+
+      if (!silent) {
+        updateSyncIndicators('syncing', 'Menyinkronkan akun & data dari Cloud...');
+        if (!getCurrentUser()) {
+          setLoginFormLocked(true, 'Menyinkronkan Akun Cloud...');
+          setRetryLoginSyncVisible(false);
         }
-      } catch (err) {
-        updateSyncIndicators('offline', 'Offline (memakai data tersimpan di HP)');
-      } finally {
-        initialPullDone = true;
+      }
+
+      cloudPullInFlightPromise = (async () => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 25000);
+        try {
+          const res = await fetch(url, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const text = await res.text();
+          const data = JSON.parse(text || '{}');
+          if (data && Array.isArray(data.students)) {
+            state = normalizeStateObj(data, url);
+            state._cloudSyncedAt = new Date().toISOString();
+            hasCloudVerifiedData = true;
+            cloudAuthSyncedThisLoad = true;
+            lastCloudPullAt = Date.now();
+            saveState(true);
+
+            // Verifikasi ulang sesi login tersimpan terhadap daftar akun resmi dari Cloud
+            const savedUid = (() => { try { return localStorage.getItem(SESSION_KEY); } catch (e) { return null; } })();
+            if (savedUid && !(state.users || []).some(u => u.id === savedUid)) {
+              setCurrentUser(null);
+            }
+
+            if (!state.students.some(s => s.id === selectedPerfStudentId)) {
+              selectedPerfStudentId = state.students[0]?.id || '';
+            }
+            if (!state.students.some(s => s.id === selectedRaporStudentId)) {
+              selectedRaporStudentId = state.students[0]?.id || '';
+            }
+            renderHeader();
+            updatePendingRegBadges();
+            ensureLoginUI();
+            setLoginFormLocked(false, 'Masuk ke Aplikasi');
+            setRetryLoginSyncVisible(false);
+            if (getCurrentUser()) {
+              switchTab(currentTab);
+            }
+            updateSyncIndicators('saved', 'Terhubung ke Cloud • Akun & data terbaru ✓');
+            return { ok: true, synced: true };
+          } else {
+            setLoginFormLocked(true, 'Database Cloud Kosong');
+            setRetryLoginSyncVisible(true);
+            updateSyncIndicators('offline', 'Google Sheets belum berisi data akademi.');
+            return { ok: false, reason: 'empty_cloud' };
+          }
+        } catch (err) {
+          clearTimeout(timer);
+          setRetryLoginSyncVisible(true);
+          if (hasCloudVerifiedData && Array.isArray(state.users) && state.users.length > 0) {
+            setLoginFormLocked(false, 'Masuk (Mode Offline)');
+            updateSyncIndicators('offline', 'Offline — memakai akun Cloud terakhir di HP');
+          } else {
+            setLoginFormLocked(true, 'Menunggu Koneksi Cloud...');
+            updateSyncIndicators('offline', 'Gagal terhubung ke Cloud Google Sheets. Login butuh internet untuk memuat akun resmi.');
+          }
+          return { ok: false, error: err };
+        } finally {
+          initialPullDone = true;
+          cloudPullInFlightPromise = null;
+        }
+      })();
+
+      return cloudPullInFlightPromise;
+    }
+
+    function saveLocalCacheSafe() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Jika foto HD melebihi batas localStorage browser (~5MB), simpan salinan ringan (tanpa foto) agar akun & pengaturan tetap aman di HP
+        try {
+          const lightCopy = {
+            ...state,
+            students: (state.students || []).map(s => ({ ...s, foto: '' })),
+            pendingRegistrations: (state.pendingRegistrations || []).map(r => ({ ...r, foto: '' }))
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(lightCopy));
+        } catch (e2) {}
       }
     }
 
     function saveState(skipAutoPush = false) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+      saveLocalCacheSafe();
       if (!skipAutoPush) {
         scheduleAutoPush();
       }
     }
 
     function getCurrentUser() {
+      if (!hasCloudVerifiedData) return null;
       try {
         const uid = localStorage.getItem(SESSION_KEY);
         if (!uid || !Array.isArray(state.users)) return null;
@@ -6077,6 +6268,7 @@
       document.getElementById('inputSyncUrl').value = state.settings.syncUrl || '';
       renderUserList();
       renderActivityLog();
+      renderCloudPayloadDiagnostics();
       document.getElementById('inputDay1').value = state.settings.sessionDays[0];
       document.getElementById('inputDay2').value = state.settings.sessionDays[1];
       document.getElementById('inputDay3').value = state.settings.sessionDays[2];
@@ -6361,19 +6553,29 @@
 
     document.getElementById('btnResetDemoData').addEventListener('click', () => {
       if (!isAdmin()) { showToast('Hanya Admin yang dapat mereset data.'); return; }
+      const preservedUsers = Array.isArray(state.users) && state.users.length > 0 ? state.users : [];
+      const preservedSyncUrl = (state.settings && state.settings.syncUrl) || DEFAULT_SYNC_URL;
+      const preservedSyncedAt = state._cloudSyncedAt || new Date().toISOString();
       state = createInitialState();
+      if (preservedUsers.length > 0) state.users = preservedUsers;
+      state.settings.syncUrl = preservedSyncUrl;
+      state._cloudSyncedAt = preservedSyncedAt;
       saveState();
       selectedPerfStudentId = state.students[0]?.id || '';
       selectedRaporStudentId = state.students[0]?.id || '';
       renderHeader();
       closeSettingsModal();
       switchTab(currentTab);
-      showToast('Data contoh berhasil dikembalikan');
+      showToast('Data contoh berhasil dikembalikan (akun Cloud tetap terjaga)');
     });
 
     document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
 
     async function pushToCloud() {
+      if (!hasCloudVerifiedData || !getCurrentUser()) {
+        showToast('Harap login dengan akun Cloud terlebih dahulu sebelum mengirim data.');
+        return;
+      }
       const url = (document.getElementById('inputSyncUrl').value.trim() || state.settings.syncUrl || '').trim();
       if (!url.startsWith('https://')) {
         showToast('Masukkan URL Google Apps Script (https://) terlebih dahulu');
@@ -6383,7 +6585,7 @@
       saveState(true);
       renderHeader();
       showToast('Mengirim data ke Google Sheets...');
-      await mergePendingRegistrationsFromCloud(url);
+      await mergePendingRegistrationsFromCloud(url, true);
       const payload = JSON.stringify(state);
       try {
         const res = await fetch(url, {
@@ -6393,8 +6595,10 @@
           body: payload
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
+        lastCloudPullAt = Date.now();
         recordActivity('Kirim data ke Cloud (Google Sheets)');
         saveState(true);
+        renderCloudPayloadDiagnostics();
         showToast('Data berhasil dikirim ke Cloud!');
       } catch (err) {
         try {
@@ -6419,7 +6623,7 @@
       }
       showToast('Mengambil data dari Google Sheets...');
       try {
-        const res = await fetch(url, { redirect: 'follow' });
+        const res = await fetch(url, { redirect: 'follow', cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const text = await res.text();
         const data = JSON.parse(text || '{}');
@@ -6428,11 +6632,16 @@
           return;
         }
         state = normalizeStateObj(data, url);
+        state._cloudSyncedAt = new Date().toISOString();
+        hasCloudVerifiedData = true;
+        cloudAuthSyncedThisLoad = true;
+        lastCloudPullAt = Date.now();
         saveState(true);
         selectedPerfStudentId = state.students[0]?.id || '';
         selectedRaporStudentId = state.students[0]?.id || '';
         renderHeader();
         updatePendingRegBadges();
+        renderCloudPayloadDiagnostics();
         closeSettingsModal();
         switchTab(currentTab);
         showToast('Data berhasil disinkronkan dari Cloud!');
@@ -6447,12 +6656,12 @@
 
     document.getElementById('btnSyncPush').addEventListener('click', pushToCloud);
     document.getElementById('btnSyncPull').addEventListener('click', pullFromCloud);
-    document.getElementById('btnQuickSync').addEventListener('click', () => autoPullFromCloud(false));
+    document.getElementById('btnQuickSync').addEventListener('click', () => autoPullFromCloud(false, true));
 
     // Event Listeners untuk Tab Pendaftar Baru & Zoom Foto
     document.getElementById('btnRefreshRegistrations').addEventListener('click', async () => {
       showToast('Memeriksa pendaftar baru dari Cloud...');
-      await autoPullFromCloud(false);
+      await autoPullFromCloud(false, true);
       renderPendaftaranView();
       if (window.lucide) lucide.createIcons();
     });
@@ -6515,7 +6724,7 @@
     // Event Listeners untuk Tab Pengajuan Izin (Pelatih & Admin)
     document.getElementById('btnRefreshIzin').addEventListener('click', async () => {
       showToast('Memeriksa pengajuan izin terbaru dari Cloud...');
-      await autoPullFromCloud(false);
+      await autoPullFromCloud(false, true);
       renderIzinView();
       if (window.lucide) lucide.createIcons();
     });
@@ -7763,15 +7972,38 @@
       showToast('Riwayat perubahan dibersihkan');
     });
 
-    document.getElementById('loginForm').addEventListener('submit', e => {
+    document.getElementById('btnRetryLoginSync').addEventListener('click', async () => {
+      const errEl = document.getElementById('loginErrorMsg');
+      if (errEl) errEl.classList.add('hidden');
+      await autoPullFromCloud(false, true);
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async e => {
       e.preventDefault();
       const uname = document.getElementById('loginUsername').value.trim().toLowerCase();
       const pin = document.getElementById('loginPin').value.trim();
       const errEl = document.getElementById('loginErrorMsg');
-      const matched = (state.users || []).find(u => u.username.toLowerCase() === uname && String(u.pin) === pin);
+      errEl.classList.add('hidden');
+
+      // Wajib sinkron akun terbaru dari Cloud Google Sheets minimal 1x pada sesi ini (termasuk Incognito / HP baru)
+      if (!cloudAuthSyncedThisLoad) {
+        setLoginFormLocked(true, 'Memverifikasi ke Cloud...');
+        await autoPullFromCloud(false, true);
+      }
+
+      if (!hasCloudVerifiedData || !Array.isArray(state.users) || state.users.length === 0) {
+        errEl.textContent = 'Belum terhubung ke Cloud Google Sheets. Pastikan internet aktif lalu tekan "Muat Ulang Koneksi Cloud".';
+        errEl.classList.remove('hidden');
+        setLoginFormLocked(true, 'Menunggu Koneksi Cloud...');
+        setRetryLoginSyncVisible(true);
+        return;
+      }
+
+      const matched = state.users.find(u => String(u.username || '').trim().toLowerCase() === uname && String(u.pin) === pin);
       if (!matched) {
         errEl.textContent = 'Username atau PIN salah.';
         errEl.classList.remove('hidden');
+        setLoginFormLocked(false, 'Masuk ke Aplikasi');
         return;
       }
       errEl.classList.add('hidden');
@@ -7785,6 +8017,7 @@
     document.getElementById('btnLogout').addEventListener('click', () => {
       setCurrentUser(null);
       ensureLoginUI();
+      setLoginFormLocked(!hasCloudVerifiedData, hasCloudVerifiedData ? 'Masuk ke Aplikasi' : 'Menghubungkan ke Cloud...');
       showToast('Berhasil keluar dari akun');
     });
 
@@ -8144,17 +8377,17 @@
     updatePendingRegBadges();
     switchTab('beranda');
     ensureLoginUI();
-    autoPullFromCloud(false);
+    autoPullFromCloud(false, true);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        autoPullFromCloud(true);
+        autoPullFromCloud(true, false);
       }
     });
     setInterval(() => {
       if (document.visibilityState === 'visible' && getCurrentUser()) {
-        autoPullFromCloud(true);
+        autoPullFromCloud(true, false);
       }
-    }, 60000);
+    }, 180000);
   </script>
 
 
