@@ -1988,6 +1988,40 @@
       return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
     }
 
+    function applyDrivePhotoUpdatesFromResponse(resJson) {
+      if (!resJson || typeof resJson !== 'object' || !resJson.photoUpdates) return 0;
+      let updated = 0;
+      const stuMap = resJson.photoUpdates.students || {};
+      if (Array.isArray(state.students)) {
+        state.students.forEach(st => {
+          const upd = st && st.id ? stuMap[st.id] : null;
+          if (upd && upd.foto) {
+            st.foto = upd.foto;
+            st.fotoDriveId = upd.fotoDriveId || '';
+            st.fotoDownloadUrl = upd.fotoDownloadUrl || '';
+            updated++;
+          }
+        });
+      }
+      const regMap = resJson.photoUpdates.pendingRegistrations || {};
+      if (Array.isArray(state.pendingRegistrations)) {
+        state.pendingRegistrations.forEach(reg => {
+          const upd = reg && reg.id ? regMap[reg.id] : null;
+          if (upd && upd.foto) {
+            reg.foto = upd.foto;
+            reg.fotoDriveId = upd.fotoDriveId || '';
+            reg.fotoDownloadUrl = upd.fotoDownloadUrl || '';
+            updated++;
+          }
+        });
+      }
+      if (updated > 0) {
+        saveLocalCacheSafe();
+        renderCloudPayloadDiagnostics();
+      }
+      return updated;
+    }
+
     function renderCloudPayloadDiagnostics() {
       const totalBadge = document.getElementById('cloudPayloadTotalBadge');
       const breakdownEl = document.getElementById('cloudPayloadBreakdown');
@@ -1995,29 +2029,28 @@
       try {
         const fullJson = JSON.stringify(state);
         const totalBytes = new Blob([fullJson]).size;
-        let studentPhotoBytes = 0;
-        let studentPhotoCount = 0;
-        (state.students || []).forEach(s => {
-          if (s && s.foto) {
-            studentPhotoBytes += s.foto.length;
-            studentPhotoCount += 1;
+        let base64PhotoBytes = 0;
+        let base64PhotoCount = 0;
+        let drivePhotoCount = 0;
+        const countPhoto = item => {
+          if (!item || !item.foto) return;
+          if (String(item.foto).startsWith('data:image/')) {
+            base64PhotoBytes += item.foto.length;
+            base64PhotoCount += 1;
+          } else if (String(item.foto).startsWith('https://')) {
+            drivePhotoCount += 1;
           }
-        });
-        let pendingPhotoBytes = 0;
-        let pendingPhotoCount = 0;
-        (state.pendingRegistrations || []).forEach(r => {
-          if (r && r.foto) {
-            pendingPhotoBytes += r.foto.length;
-            pendingPhotoCount += 1;
-          }
-        });
-        const totalPhotoBytes = studentPhotoBytes + pendingPhotoBytes;
-        const textOnlyBytes = Math.max(0, totalBytes - totalPhotoBytes);
-        totalBadge.textContent = formatByteSize(totalBytes);
-        totalBadge.className = totalBytes > 4 * 1024 * 1024
+        };
+        (state.students || []).forEach(countPhoto);
+        (state.pendingRegistrations || []).forEach(countPhoto);
+
+        const textOnlyBytes = Math.max(0, totalBytes - base64PhotoBytes);
+        const isV2 = Number(state.apiVersion) >= 2;
+        totalBadge.textContent = `${formatByteSize(totalBytes)}${isV2 ? ' (Turbo v2 ✓)' : ' (v1)'}`;
+        totalBadge.className = totalBytes > 1024 * 1024
           ? 'font-extrabold text-amber-700'
           : 'font-extrabold text-emerald-700';
-        breakdownEl.textContent = `Teks/absensi/jadwal: ${formatByteSize(textOnlyBytes)} • Foto HD (${studentPhotoCount} siswa + ${pendingPhotoCount} pendaftar): ${formatByteSize(totalPhotoBytes)}`;
+        breakdownEl.textContent = `Teks/absensi/jadwal: ${formatByteSize(textOnlyBytes)} • Foto HD di Drive: ${drivePhotoCount} • Foto di Sheets (berat): ${base64PhotoCount} (${formatByteSize(base64PhotoBytes)})`;
       } catch (e) {
         totalBadge.textContent = '—';
         breakdownEl.textContent = 'Tidak dapat menghitung ukuran data.';
@@ -2198,6 +2231,14 @@
             body: payload
           });
           if (!res.ok) throw new Error('HTTP ' + res.status);
+          try {
+            const resText = await res.text();
+            const resJson = JSON.parse(resText || '{}');
+            if (resJson && Number(resJson.apiVersion) >= 2) {
+              state.apiVersion = Number(resJson.apiVersion);
+              applyDrivePhotoUpdatesFromResponse(resJson);
+            }
+          } catch (parseErr) {}
           lastCloudPullAt = Date.now();
           updateSyncIndicators('saved', 'Semua perubahan tersinkron ✓');
         } catch (err) {
@@ -2247,7 +2288,7 @@
 
       cloudPullInFlightPromise = (async () => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 25000);
+        const timer = setTimeout(() => controller.abort(), 90000);
         try {
           const res = await fetch(url, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
           clearTimeout(timer);
@@ -4542,12 +4583,65 @@
       return Math.floor(Math.random() * 89) + 10;
     }
 
-    function downloadOriginalPhotoFile(dataUrl, studentName, meta) {
-      if (!dataUrl) {
+    const drivePhotoDataUrlCache = new Map();
+
+    function extractDriveFileId(photoUrl, explicitDriveId = '') {
+      if (explicitDriveId && String(explicitDriveId).trim()) return String(explicitDriveId).trim();
+      const s = String(photoUrl || '');
+      const m1 = s.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+      if (m1) return m1[1];
+      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m2) return m2[1];
+      return '';
+    }
+
+    async function resolveOriginalPhotoDataUrl(photoSrc, explicitDriveId = '') {
+      if (!photoSrc) return '';
+      if (String(photoSrc).startsWith('data:image/')) return photoSrc;
+      const driveId = extractDriveFileId(photoSrc, explicitDriveId);
+      if (!driveId) return photoSrc;
+      if (drivePhotoDataUrlCache.has(driveId)) return drivePhotoDataUrlCache.get(driveId);
+
+      const url = (state.settings && state.settings.syncUrl ? String(state.settings.syncUrl).trim() : '') || DEFAULT_SYNC_URL;
+      if (url.startsWith('https://')) {
+        try {
+          const controller = new AbortController();
+          const t = setTimeout(() => controller.abort(), 30000);
+          const res = await fetch(`${url}?mode=photo&id=${encodeURIComponent(driveId)}`, {
+            redirect: 'follow',
+            cache: 'no-store',
+            signal: controller.signal
+          });
+          clearTimeout(t);
+          if (res.ok) {
+            const json = JSON.parse((await res.text()) || '{}');
+            if (json && json.ok && json.dataUrl) {
+              drivePhotoDataUrlCache.set(driveId, json.dataUrl);
+              return json.dataUrl;
+            }
+          }
+        } catch (e) {}
+      }
+      return photoSrc;
+    }
+
+    async function downloadOriginalPhotoFile(photoSrc, studentName, meta, explicitDriveId = '') {
+      if (!photoSrc) {
         showToast('Belum ada foto untuk diunduh.');
         return;
       }
-      const mimeMatch = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+      const driveId = extractDriveFileId(photoSrc, explicitDriveId);
+      let finalDataUrl = photoSrc;
+      if (driveId && !String(photoSrc).startsWith('data:image/')) {
+        showToast('Mengambil foto asli HD dari Google Drive...');
+        finalDataUrl = await resolveOriginalPhotoDataUrl(photoSrc, driveId);
+      }
+      if (!String(finalDataUrl).startsWith('data:image/') && driveId) {
+        window.open(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}`, '_blank', 'noopener,noreferrer');
+        showToast(`Membuka unduhan foto asli ${studentName || 'siswa'} dari Google Drive!`);
+        return;
+      }
+      const mimeMatch = String(finalDataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
       const mime = (meta && meta.fileType) || (mimeMatch ? mimeMatch[1] : 'image/jpeg');
       let ext = 'jpg';
       if (mime.includes('png')) ext = 'png';
@@ -4555,7 +4649,7 @@
       else if (mime.includes('gif')) ext = 'gif';
       const safeName = String(studentName || 'pendaftar').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
       const a = document.createElement('a');
-      a.href = dataUrl;
+      a.href = finalDataUrl;
       a.download = `foto_asli_${safeName || 'siswa'}.${ext}`;
       document.body.appendChild(a);
       a.click();
@@ -4767,7 +4861,9 @@
         hpSiswa: reg.hpSiswa || '',
         sppCustom: '',
         foto: reg.foto || '',
-        fotoMeta: reg.fotoMeta || null
+        fotoMeta: reg.fotoMeta || null,
+        fotoDriveId: reg.fotoDriveId || '',
+        fotoDownloadUrl: reg.fotoDownloadUrl || ''
       };
 
       state.students.push(newStudent);
@@ -6498,9 +6594,12 @@
         const idx = state.students.findIndex(s => s.id === id);
         if (idx !== -1) {
           const existing = state.students[idx];
+          const photoChanged = pendingStudentPhoto !== (existing.foto || '');
           state.students[idx] = {
             ...existing,
             id, nama, tglLahir, ku, no, posisi, alamat, hpOrtu, hpSiswa, sppCustom, foto: pendingStudentPhoto,
+            fotoDriveId: photoChanged ? '' : (existing.fotoDriveId || ''),
+            fotoDownloadUrl: photoChanged ? '' : (existing.fotoDownloadUrl || ''),
             memberNo: existing.memberNo || ('BUFA-' + String(Math.floor(100000 + Math.random() * 900000)))
           };
         }
@@ -6595,6 +6694,14 @@
           body: payload
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
+        try {
+          const resText = await res.text();
+          const resJson = JSON.parse(resText || '{}');
+          if (resJson && Number(resJson.apiVersion) >= 2) {
+            state.apiVersion = Number(resJson.apiVersion);
+            applyDrivePhotoUpdatesFromResponse(resJson);
+          }
+        } catch (parseErr) {}
         lastCloudPullAt = Date.now();
         recordActivity('Kirim data ke Cloud (Google Sheets)');
         saveState(true);
@@ -6715,7 +6822,7 @@
     document.getElementById('btnDownloadMemberOriginalPhoto').addEventListener('click', () => {
       const st = state.students.find(s => s.id === activeMemberStudentId);
       if (st && st.foto) {
-        downloadOriginalPhotoFile(st.foto, st.nama, st.fotoMeta);
+        downloadOriginalPhotoFile(st.foto, st.nama, st.fotoMeta, st.fotoDriveId || '');
       } else {
         showToast('Siswa ini belum memiliki foto.');
       }
@@ -7276,7 +7383,8 @@
       ctx.fill();
       ctx.restore();
 
-      const photoImg = await loadImgAsync(st.foto);
+      const resolvedCardPhoto = st.foto ? await resolveOriginalPhotoDataUrl(st.foto, st.fotoDriveId || '') : '';
+      const photoImg = await loadImgAsync(resolvedCardPhoto);
       if (photoImg) {
         ctx.save();
         ctx.beginPath();

@@ -281,10 +281,19 @@ function updateLiveCardPreview() {
   document.getElementById('previewCardDob').textContent = dobVal ? formatDobIndonesia(dobVal) : '—';
 }
 
-/* ---------------- Submit Pendaftaran ke Cloud (Aman Tanpa Menimpa Data) ---------------- */
+/* ---------------- Submit Pendaftaran ke Cloud (Turbo v2 Atomic + Fallback v1 Aman) ---------------- */
 async function submitRegistrationToCloud(regObj) {
-  // Langkah 1: Ambil state terbaru dari Google Apps Script (tanpa cache browser)
-  const getRes = await fetch(CONFIG.SYNC_URL, { redirect: 'follow', cache: 'no-store' });
+  // Langkah 1: Ping cepat (?mode=ping) untuk cek apakah Apps Script sudah v2 Turbo.
+  // - Jika sudah v2: respons cuma ~35 byte (< 0.5 detik) -> langsung kirim atomic 1 foto saja!
+  // - Jika masih v1: v1 mengabaikan ?mode=ping dan mengembalikan state penuh -> langsung kita pakai ulang (tidak 2x GET!).
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  let getRes;
+  try {
+    getRes = await fetch(`${CONFIG.SYNC_URL}?mode=ping`, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
   if (!getRes.ok) {
     throw new Error(`Server belum merespons (HTTP ${getRes.status}).`);
   }
@@ -296,8 +305,37 @@ async function submitRegistrationToCloud(regObj) {
     throw new Error('Respons server tidak valid.');
   }
 
-  // SAFETY GUARD: Pastikan state yang ditarik benar-benar data aplikasi (memiliki array students)
-  // Jangan pernah POST jika struktur tidak valid agar tidak menimpa data Google Sheets!
+  // JALUR TURBO v2: Kirim HANYA 1 data pendaftar + 1 foto asli (langsung disimpan ke Google Drive HD oleh server!)
+  if (cloudState && Number(cloudState.apiVersion) >= 2) {
+    const atomicPayload = JSON.stringify({
+      action: 'submit_registration',
+      registration: regObj
+    });
+    try {
+      const postRes = await fetch(CONFIG.SYNC_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: atomicPayload
+      });
+      if (!postRes.ok) throw new Error('HTTP ' + postRes.status);
+      const resJson = JSON.parse((await postRes.text()) || '{}');
+      if (resJson && resJson.ok === false) {
+        throw new Error(resJson.error || 'Gagal menyimpan pendaftaran di server.');
+      }
+    } catch (postErr) {
+      if (postErr && String(postErr.message || '').includes('Gagal menyimpan')) throw postErr;
+      await fetch(CONFIG.SYNC_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: atomicPayload
+      });
+    }
+    return true;
+  }
+
+  // FALLBACK v1 AMAN: Pastikan state yang ditarik benar-benar data aplikasi (memiliki array students)
   if (!cloudState || !Array.isArray(cloudState.students) || !cloudState.settings) {
     throw new Error('Database aplikasi belum siap menerima pendaftaran online.');
   }
@@ -330,7 +368,7 @@ async function submitRegistrationToCloud(regObj) {
     cloudState.activityLog = cloudState.activityLog.slice(0, 50);
   }
 
-  // Langkah 2: Kirim kembali state yang sudah ditambahkan pendaftar pending
+  // Langkah 2 (v1): Kirim kembali state yang sudah ditambahkan pendaftar pending
   const payload = JSON.stringify(cloudState);
   try {
     const postRes = await fetch(CONFIG.SYNC_URL, {

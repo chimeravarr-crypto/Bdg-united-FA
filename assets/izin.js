@@ -192,18 +192,26 @@ function clearRememberedMember() {
   } catch (e) {}
 }
 
-/* ---------------- Cloud Fetch ---------------- */
-async function fetchCloudState() {
+/* ---------------- Cloud Fetch (Turbo v2 ?mode=portal + Fallback v1 Aman) ---------------- */
+let serverApiVersion = 1;
+
+async function fetchCloudState(forceFull = false) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 90000);
   try {
-    const res = await fetch(LEAVE_CONFIG.SYNC_URL, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
+    const reqUrl = forceFull
+      ? LEAVE_CONFIG.SYNC_URL
+      : `${LEAVE_CONFIG.SYNC_URL}?mode=portal`;
+    const res = await fetch(reqUrl, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
     clearTimeout(timer);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const text = await res.text();
     const data = JSON.parse(text || '{}');
     if (!data || !Array.isArray(data.students)) {
       throw new Error('Data akademi belum tersedia di server.');
+    }
+    if (Number(data.apiVersion) >= 2) {
+      serverApiVersion = Number(data.apiVersion);
     }
     cachedCloudState = data;
     if (data.settings) {
@@ -215,7 +223,7 @@ async function fetchCloudState() {
         populateSessionOptions();
       }
     }
-    setCloudChip('connected', 'Terhubung ke Aplikasi Badung United');
+    setCloudChip('connected', serverApiVersion >= 2 ? 'Terhubung Cepat (Turbo v2)' : 'Terhubung ke Aplikasi Badung United');
     const waLabel = document.getElementById('adminWaInlineText');
     if (waLabel) waLabel.textContent = formatWaDisplay(activeAdminWa);
     return data;
@@ -504,9 +512,40 @@ function resetToVerifyStep(clearSaved = true) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ---------------- Submit Izin ke Cloud (Aman Tanpa Menimpa Data) ---------------- */
+/* ---------------- Submit Izin ke Cloud (Turbo v2 Atomic 0.3KB + Fallback v1 Aman) ---------------- */
 async function submitLeaveToCloud(leaveRecord) {
-  const cloudState = await fetchCloudState();
+  // JALUR TURBO v2: Kirim HANYA 0.3 KB data izin langsung ke server (< 1 detik!) tanpa unduh ulang seluruh database!
+  if (serverApiVersion >= 2) {
+    const atomicPayload = JSON.stringify({
+      action: 'submit_leave',
+      leave: leaveRecord
+    });
+    try {
+      const res = await fetch(LEAVE_CONFIG.SYNC_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: atomicPayload
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const resJson = JSON.parse((await res.text()) || '{}');
+      if (resJson && resJson.ok === false) {
+        throw new Error(resJson.error || 'Gagal menyimpan pengajuan izin di server.');
+      }
+    } catch (postErr) {
+      if (postErr && String(postErr.message || '').includes('Gagal menyimpan')) throw postErr;
+      await fetch(LEAVE_CONFIG.SYNC_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: atomicPayload
+      });
+    }
+    return true;
+  }
+
+  // FALLBACK v1 AMAN (sebelum Apps Script diperbarui ke v2)
+  const cloudState = await fetchCloudState(true);
 
   // SAFETY GUARD: Pastikan data aplikasi valid sebelum POST
   if (!cloudState || !Array.isArray(cloudState.students) || !cloudState.settings) {
