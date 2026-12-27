@@ -11,9 +11,8 @@ const CONFIG = {
   SYNC_URL: 'https://script.google.com/macros/s/AKfycbx4o4Xtf_55s9CG3OjEFPxfmwVfwWbXXTtHmDDpqks-TzCVTldsJZtddhgNorfERd_IhA/exec',
 
   // Nomor WhatsApp Admin untuk tombol bantuan & konfirmasi
-  // Placeholder: isi dengan format 628xxxxxxxxxx nanti (atau atur langsung di menu Pengaturan aplikasi utama)
-  ADMIN_WA_FALLBACK: '',
-  ADMIN_WA_LABEL_PLACEHOLDER: 'Nomor Admin akan segera diperbarui',
+  ADMIN_WA_FALLBACK: '62895386867457',
+  ADMIN_WA_LABEL_PLACEHOLDER: '+62 895-3868-67457',
 
   // Rentang Kelompok Usia (KU-6 s/d KU-20, termasuk usia ganjil)
   KU_MIN: 6,

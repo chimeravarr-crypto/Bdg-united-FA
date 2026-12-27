@@ -186,9 +186,14 @@
       </div>
       <div class="text-[11px] text-slate-400 text-center pt-1 border-t border-slate-100 space-y-2">
         <div>Akun awal: <strong>admin</strong> • PIN: <strong>1234</strong><br/>(Akun pelatih yang dibuat admin otomatis tersinkron ke semua HP)</div>
-        <a href="daftar.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-semibold text-xs transition">
-          <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Formulir Pendaftaran Siswa Baru &rarr;
-        </a>
+        <div class="grid grid-cols-1 gap-1.5">
+          <a href="daftar.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-semibold text-xs transition">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Formulir Pendaftaran Siswa Baru &rarr;
+          </a>
+          <a href="izin.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-semibold text-xs transition">
+            <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Ajukan Izin Latihan (Kode Member) &rarr;
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -234,6 +239,10 @@
         </button>
         <button data-tab="absensi" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
           <i data-lucide="calendar-check" class="w-4 h-4"></i> Absensi Latihan
+        </button>
+        <button data-tab="izin" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="clipboard-check" class="w-4 h-4"></i> Pengajuan Izin
+          <span id="navIzinBadge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-extrabold leading-none">0</span>
         </button>
         <button data-tab="performa" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
           <i data-lucide="activity" class="w-4 h-4"></i> Input Performa Pelatih
@@ -346,6 +355,19 @@
             </div>
           </button>
 
+          <button type="button" data-go-tab="izin" class="beranda-card text-left bg-white hover:bg-emerald-50 border-2 border-emerald-300 rounded-3xl p-5 shadow-sm flex items-start gap-4 transition relative">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-700 text-amber-300 flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="clipboard-check" class="w-7 h-7"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <div data-beranda-base-title="Pengajuan Izin" class="text-base sm:text-lg font-extrabold text-slate-900">Pengajuan Izin</div>
+                <span id="berandaIzinBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold shrink-0">0 Baru</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Lihat izin/sakit siswa dari Kode Member &amp; langsung catat otomatis ke Absensi.</p>
+            </div>
+          </button>
+
           <button type="button" data-go-tab="pendaftaran" data-admin-only="1" class="beranda-card text-left bg-white hover:bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 shadow-sm flex items-start gap-4 transition relative">
             <div class="w-14 h-14 rounded-2xl bg-emerald-800 text-amber-300 flex items-center justify-center shrink-0 shadow-sm">
               <i data-lucide="user-check" class="w-7 h-7"></i>
@@ -385,6 +407,22 @@
 
     <!-- TAB 1: ABSENSI LATIHAN -->
     <section id="view-absensi" class="tab-view space-y-4">
+      <!-- Notifikasi Pengajuan Izin Masuk di Atas Absensi -->
+      <div id="absensiPendingIzinAlert" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center shrink-0">
+            <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div id="absensiPendingIzinText" class="text-xs sm:text-sm font-extrabold text-amber-950">Ada pengajuan izin siswa menunggu dicatat ke Absensi.</div>
+            <div class="text-[11px] text-amber-800">Klik tombol di samping untuk lihat alasan &amp; otomatis tandai Izin/Sakit di Absensi.</div>
+          </div>
+        </div>
+        <button type="button" id="btnGoIzinFromAbsensi" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold whitespace-nowrap transition shrink-0">
+          Lihat Pengajuan Izin &rarr;
+        </button>
+      </div>
+
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -913,6 +951,91 @@
         </div>
 
         <div id="pendingRegistrationList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 8: PENGAJUAN IZIN SISWA (AKSES PELATIH, KEPALA SEKOLAH & ADMIN) -->
+    <section id="view-izin" class="tab-view hidden space-y-4">
+      <!-- Share Link & Sync Toolbar -->
+      <div class="bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3 border border-amber-400/30">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Terhubung Otomatis dengan Kode Member &amp; Absensi</div>
+            <h2 class="text-base sm:text-lg font-extrabold text-white mt-0.5">Pengajuan Izin &amp; Sakit Siswa</h2>
+            <p class="text-xs text-emerald-100 mt-0.5">Nama siswa terbaca otomatis dari kode <strong>BUFA-XXXXXX</strong>. Klik <strong>ACC &amp; Catat ke Absensi</strong> agar status Izin/Sakit langsung masuk ke tab Absensi.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="btnRefreshIzin" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold flex items-center gap-1.5 transition shadow-sm">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Izin Masuk
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-emerald-950/60 border border-emerald-600/40 rounded-xl p-2.5">
+          <input id="izinFormPublicUrl" type="text" readonly class="flex-1 bg-transparent text-xs sm:text-sm font-mono text-amber-200 focus:outline-none px-1.5 truncate" value="izin.html" />
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button" id="btnCopyIzinUrl" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Link Izin
+            </button>
+            <a id="btnOpenIzinPage" href="izin.html" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Buka Form
+            </a>
+            <button type="button" id="btnShareIzinWa" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-bold flex items-center gap-1 transition">
+              <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Bagikan WA
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Banner Konfirmasi Setelah ACC ke Absensi -->
+      <div id="lastApprovedIzinBanner" class="hidden bg-emerald-50 border border-emerald-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-emerald-800 uppercase tracking-wide">Tercatat Otomatis ke Absensi!</div>
+          <div id="lastApprovedIzinSummary" class="text-sm font-extrabold text-slate-900 mt-0.5 truncate"></div>
+        </div>
+        <button type="button" id="btnJumpAbsensiFromIzin" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition">
+          <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i> Lihat di Absensi Sesi Ini
+        </button>
+      </div>
+
+      <!-- Daftar Pengajuan Izin -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Daftar Pengajuan Izin Siswa</h3>
+            <p class="text-xs text-slate-500">Pilih Minggu &amp; Sesi lalu tekan ACC agar status Izin (I) / Sakit (S) langsung tercatat.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="izinFilterStatus" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+              <option value="pending">Menunggu Konfirmasi</option>
+              <option value="approved">Sudah Dicatat ke Absensi</option>
+              <option value="ALL">Semua Pengajuan</option>
+            </select>
+            <select id="izinFilterKu" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="ALL">Semua KU</option>
+              <option value="KU-6">KU-6</option>
+              <option value="KU-7">KU-7</option>
+              <option value="KU-8">KU-8</option>
+              <option value="KU-9">KU-9</option>
+              <option value="KU-10">KU-10</option>
+              <option value="KU-11">KU-11</option>
+              <option value="KU-12">KU-12</option>
+              <option value="KU-13">KU-13</option>
+              <option value="KU-14">KU-14</option>
+              <option value="KU-15">KU-15</option>
+              <option value="KU-16">KU-16</option>
+              <option value="KU-17">KU-17</option>
+              <option value="KU-18">KU-18</option>
+              <option value="KU-19">KU-19</option>
+              <option value="KU-20">KU-20</option>
+            </select>
+            <span id="izinPendingCountBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+              0 Menunggu
+            </span>
+          </div>
+        </div>
+
+        <div id="izinRequestList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
       </div>
     </section>
   </main>
@@ -1449,7 +1572,7 @@
           defaultCoach: 'Coach Hendra',
           sessionDays: ['Selasa', 'Kamis', 'Sabtu'],
           sppAmount: 150000,
-          adminWaPhone: '',
+          adminWaPhone: '62895386867457',
           bankName: 'BCA',
           bankAccount: '1234567890',
           bankOwner: 'Manajemen Keuangan Badung United',
@@ -1458,6 +1581,8 @@
         students,
         pendingRegistrations: [],
         handledRegistrationIds: [],
+        leaveRequests: [],
+        handledLeaveIds: [],
         attendance,
         attendanceMeta: {},
         sessionTopics,
@@ -1472,6 +1597,7 @@
       };
     }
 
+    const DEFAULT_ADMIN_WA = '62895386867457';
     let state = loadState();
     let currentTab = 'absensi';
     let selectedWeek = 1;
@@ -1492,9 +1618,11 @@
             if (!Array.isArray(parsed.kasTransactions)) parsed.kasTransactions = [];
             if (!Array.isArray(parsed.pendingRegistrations)) parsed.pendingRegistrations = [];
             if (!Array.isArray(parsed.handledRegistrationIds)) parsed.handledRegistrationIds = [];
+            if (!Array.isArray(parsed.leaveRequests)) parsed.leaveRequests = [];
+            if (!Array.isArray(parsed.handledLeaveIds)) parsed.handledLeaveIds = [];
             if (!parsed.attendanceMeta) parsed.attendanceMeta = {};
             if (!parsed.settings.sppAmount) parsed.settings.sppAmount = 150000;
-            if (parsed.settings.adminWaPhone === undefined) parsed.settings.adminWaPhone = '';
+            if (!parsed.settings.adminWaPhone || !String(parsed.settings.adminWaPhone).trim()) parsed.settings.adminWaPhone = '62895386867457';
             if (parsed.settings.bankName === undefined) parsed.settings.bankName = 'BCA';
             if (parsed.settings.bankAccount === undefined) parsed.settings.bankAccount = '1234567890';
             if (parsed.settings.bankOwner === undefined) parsed.settings.bankOwner = 'Manajemen Keuangan Badung United';
@@ -1560,9 +1688,11 @@
       if (!Array.isArray(obj.kasTransactions)) obj.kasTransactions = [];
       if (!Array.isArray(obj.pendingRegistrations)) obj.pendingRegistrations = [];
       if (!Array.isArray(obj.handledRegistrationIds)) obj.handledRegistrationIds = [];
+      if (!Array.isArray(obj.leaveRequests)) obj.leaveRequests = [];
+      if (!Array.isArray(obj.handledLeaveIds)) obj.handledLeaveIds = [];
       if (!obj.attendanceMeta) obj.attendanceMeta = {};
       if (!obj.settings.sppAmount) obj.settings.sppAmount = 150000;
-      if (obj.settings.adminWaPhone === undefined) obj.settings.adminWaPhone = '';
+      if (!obj.settings.adminWaPhone || !String(obj.settings.adminWaPhone).trim()) obj.settings.adminWaPhone = DEFAULT_ADMIN_WA;
       if (obj.settings.bankName === undefined) obj.settings.bankName = 'BCA';
       if (obj.settings.bankAccount === undefined) obj.settings.bankAccount = '1234567890';
       if (obj.settings.bankOwner === undefined) obj.settings.bankOwner = 'Manajemen Keuangan Badung United';
@@ -1583,20 +1713,48 @@
     }
 
     function updatePendingRegBadges() {
-      const count = Array.isArray(state.pendingRegistrations) ? state.pendingRegistrations.length : 0;
+      const regCount = Array.isArray(state.pendingRegistrations) ? state.pendingRegistrations.length : 0;
       const navBadge = document.getElementById('navPendingBadge');
       const berandaBadge = document.getElementById('berandaPendingBadge');
       const tabBadge = document.getElementById('pendingRegCountBadge');
       if (navBadge) {
-        navBadge.textContent = String(count);
-        navBadge.classList.toggle('hidden', count === 0);
+        navBadge.textContent = String(regCount);
+        navBadge.classList.toggle('hidden', regCount === 0);
       }
       if (berandaBadge) {
-        berandaBadge.textContent = `${count} Baru`;
-        berandaBadge.classList.toggle('hidden', count === 0);
+        berandaBadge.textContent = `${regCount} Baru`;
+        berandaBadge.classList.toggle('hidden', regCount === 0);
       }
       if (tabBadge) {
-        tabBadge.textContent = `${count} Menunggu ACC`;
+        tabBadge.textContent = `${regCount} Menunggu ACC`;
+      }
+
+      // Badge & notifikasi Pengajuan Izin (untuk Pelatih, Kepala Sekolah & Admin)
+      const izinPendingCount = Array.isArray(state.leaveRequests)
+        ? state.leaveRequests.filter(r => r && r.status === 'pending').length
+        : 0;
+      const navIzin = document.getElementById('navIzinBadge');
+      const berandaIzin = document.getElementById('berandaIzinBadge');
+      const tabIzin = document.getElementById('izinPendingCountBadge');
+      const absensiIzinAlert = document.getElementById('absensiPendingIzinAlert');
+      const absensiIzinText = document.getElementById('absensiPendingIzinText');
+
+      if (navIzin) {
+        navIzin.textContent = String(izinPendingCount);
+        navIzin.classList.toggle('hidden', izinPendingCount === 0);
+      }
+      if (berandaIzin) {
+        berandaIzin.textContent = `${izinPendingCount} Baru`;
+        berandaIzin.classList.toggle('hidden', izinPendingCount === 0);
+      }
+      if (tabIzin) {
+        tabIzin.textContent = `${izinPendingCount} Menunggu`;
+      }
+      if (absensiIzinAlert) {
+        absensiIzinAlert.classList.toggle('hidden', izinPendingCount === 0);
+        if (absensiIzinText && izinPendingCount > 0) {
+          absensiIzinText.textContent = `Ada ${izinPendingCount} pengajuan izin/sakit siswa menunggu dicatat ke Absensi.`;
+        }
       }
     }
 
@@ -1609,20 +1767,40 @@
         if (!res.ok) return false;
         const text = await res.text();
         const cloudData = JSON.parse(text || '{}');
-        if (!cloudData || !Array.isArray(cloudData.pendingRegistrations)) return false;
+        if (!cloudData || typeof cloudData !== 'object') return false;
 
-        if (!Array.isArray(state.pendingRegistrations)) state.pendingRegistrations = [];
-        if (!Array.isArray(state.handledRegistrationIds)) state.handledRegistrationIds = [];
-        const localIds = new Set(state.pendingRegistrations.map(r => r.id));
-        const handledSet = new Set(state.handledRegistrationIds);
         let added = 0;
-        cloudData.pendingRegistrations.forEach(reg => {
-          if (reg && reg.id && !localIds.has(reg.id) && !handledSet.has(reg.id)) {
-            state.pendingRegistrations.unshift(reg);
-            localIds.add(reg.id);
-            added++;
-          }
-        });
+
+        // 1. Gabungkan pendaftar baru online
+        if (Array.isArray(cloudData.pendingRegistrations)) {
+          if (!Array.isArray(state.pendingRegistrations)) state.pendingRegistrations = [];
+          if (!Array.isArray(state.handledRegistrationIds)) state.handledRegistrationIds = [];
+          const localIds = new Set(state.pendingRegistrations.map(r => r.id));
+          const handledSet = new Set(state.handledRegistrationIds);
+          cloudData.pendingRegistrations.forEach(reg => {
+            if (reg && reg.id && !localIds.has(reg.id) && !handledSet.has(reg.id)) {
+              state.pendingRegistrations.unshift(reg);
+              localIds.add(reg.id);
+              added++;
+            }
+          });
+        }
+
+        // 2. Gabungkan pengajuan izin siswa online
+        if (Array.isArray(cloudData.leaveRequests)) {
+          if (!Array.isArray(state.leaveRequests)) state.leaveRequests = [];
+          if (!Array.isArray(state.handledLeaveIds)) state.handledLeaveIds = [];
+          const localLeaveIds = new Set(state.leaveRequests.map(r => r.id));
+          const handledLeaveSet = new Set(state.handledLeaveIds);
+          cloudData.leaveRequests.forEach(req => {
+            if (req && req.id && !localLeaveIds.has(req.id) && !handledLeaveSet.has(req.id)) {
+              state.leaveRequests.unshift(req);
+              localLeaveIds.add(req.id);
+              added++;
+            }
+          });
+        }
+
         if (added > 0) {
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
           updatePendingRegBadges();
@@ -2058,6 +2236,7 @@
 
       if (tab === 'beranda') renderBerandaView();
       else if (tab === 'absensi') renderAbsensiView();
+      else if (tab === 'izin') renderIzinView();
       else if (tab === 'performa') renderPerformaView();
       else if (tab === 'rapor') renderRaporView();
       else if (tab === 'rekap') renderRekapView();
@@ -4178,6 +4357,284 @@
       showToast(`Pendaftaran ${reg.nama} dihapus dari antrean.`);
     }
 
+    /* ---------------- TAB 8: PENGAJUAN IZIN SISWA (PELATIH & ADMIN) ---------------- */
+    let lastApprovedLeaveTarget = null; // { week, session, summary }
+
+    function getLeavePageUrl() {
+      try {
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+          return new URL('izin.html', window.location.href).href;
+        }
+      } catch (e) {}
+      return 'https://chimeravarr-crypto.github.io/Bdg-united-FA/izin.html';
+    }
+
+    function resolveStudentForLeave(req) {
+      if (!req || !Array.isArray(state.students)) return null;
+      if (req.memberNo) {
+        const cleanCode = String(req.memberNo).trim().toUpperCase();
+        const byCode = state.students.find(s => String(s.memberNo || '').trim().toUpperCase() === cleanCode);
+        if (byCode) return byCode;
+      }
+      if (req.studentId) {
+        const byId = state.students.find(s => s.id === req.studentId);
+        if (byId) return byId;
+      }
+      return null;
+    }
+
+    function renderIzinView() {
+      if (!Array.isArray(state.leaveRequests)) state.leaveRequests = [];
+      updatePendingRegBadges();
+
+      const izinUrl = getLeavePageUrl();
+      const urlInput = document.getElementById('izinFormPublicUrl');
+      const openLink = document.getElementById('btnOpenIzinPage');
+      if (urlInput) urlInput.value = izinUrl;
+      if (openLink) openLink.href = izinUrl;
+
+      const banner = document.getElementById('lastApprovedIzinBanner');
+      if (banner) {
+        if (lastApprovedLeaveTarget) {
+          document.getElementById('lastApprovedIzinSummary').textContent = lastApprovedLeaveTarget.summary;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      const statusFilter = document.getElementById('izinFilterStatus')?.value || 'pending';
+      const kuFilter = document.getElementById('izinFilterKu')?.value || 'ALL';
+      const listEl = document.getElementById('izinRequestList');
+
+      const filtered = state.leaveRequests.filter(req => {
+        if (!req) return false;
+        if (statusFilter !== 'ALL' && req.status !== statusFilter) return false;
+        const st = resolveStudentForLeave(req);
+        const kuNow = st ? getStudentKu(st) : (req.ku || 'KU-12');
+        if (kuFilter !== 'ALL' && kuNow !== kuFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const emptyTitle = statusFilter === 'pending'
+          ? 'Belum ada pengajuan izin yang menunggu konfirmasi'
+          : 'Belum ada data pengajuan izin untuk filter ini';
+        listEl.innerHTML = `
+          <div class="col-span-full py-10 px-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 mx-auto flex items-center justify-center">
+              <i data-lucide="clipboard-check" class="w-6 h-6"></i>
+            </div>
+            <div class="text-sm font-bold text-slate-800">${emptyTitle}</div>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">Bagikan link <strong>Form Izin</strong> di atas kepada siswa / orang tua. Mereka cukup ketik Kode Member (<code>BUFA-...</code>) dan Tanggal Lahir, lalu tekan <strong>Cek Izin Masuk</strong>.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const weekOptionsHtml = Array.from({ length: TOTAL_WEEKS }, (_, i) => {
+        const w = i + 1;
+        return `<option value="${w}" ${w === selectedWeek ? 'selected' : ''}>Minggu ke-${w}</option>`;
+      }).join('');
+
+      listEl.innerHTML = filtered.map(req => {
+        const st = resolveStudentForLeave(req);
+        const studentName = st ? st.nama : (req.nama || 'Siswa Tidak Ditemukan');
+        const studentKu = st ? getStudentKu(st) : (req.ku || '-');
+        const studentPos = st ? st.posisi : (req.posisi || '-');
+        const studentCode = (st && st.memberNo) ? st.memberNo : (req.memberNo || '-');
+        const studentPhoto = st ? st.foto : '';
+        const studentNo = st ? st.no : (req.no || '');
+        const isSakit = req.type === 'S';
+        const isApproved = req.status === 'approved';
+        const defaultSess = Math.max(1, Math.min(SESSIONS_PER_WEEK, Number(req.sessionIndex) || selectedSession || 1));
+
+        const sessOptionsHtml = (state.settings.sessionDays || ['Selasa', 'Kamis', 'Sabtu']).map((dayName, idx) => {
+          const sNum = idx + 1;
+          return `<option value="${sNum}" ${sNum === defaultSess ? 'selected' : ''}>Sesi ${sNum} (${escapeHtmlSafe(dayName)})</option>`;
+        }).join('');
+
+        return `
+          <div class="border ${isApproved ? 'border-emerald-200 bg-emerald-50/30' : 'border-amber-200 bg-amber-50/30'} rounded-2xl p-4 flex flex-col justify-between gap-3.5 shadow-sm" data-izin-card="${escapeHtmlSafe(req.id)}">
+            <div class="flex items-start gap-3">
+              ${studentPhoto
+                ? `<img src="${studentPhoto}" alt="${escapeHtmlSafe(studentName)}" class="w-12 h-12 rounded-xl object-cover object-top border-2 border-amber-300 shrink-0" />`
+                : `<div class="w-12 h-12 rounded-xl bg-emerald-700 text-amber-200 font-extrabold text-sm flex items-center justify-center shrink-0">#${escapeHtmlSafe(studentNo || 'BU')}</div>`
+              }
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${isSakit ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-300'}">${isSakit ? 'SAKIT (S)' : 'IZIN (I)'}</span>
+                  ${isApproved
+                    ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-extrabold">Tercatat di Absensi ✓</span>`
+                    : `<span class="px-2 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200 text-[10px] font-bold">Menunggu Konfirmasi</span>`
+                  }
+                </div>
+                <div class="font-extrabold text-base text-slate-900 leading-tight">${escapeHtmlSafe(studentName)}</div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="px-2 py-0.5 rounded-md bg-emerald-700 text-white font-bold">${escapeHtmlSafe(studentKu)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-mono font-bold">${escapeHtmlSafe(studentCode)}</span>
+                  <span class="text-slate-500 text-[11px]">${escapeHtmlSafe(studentPos)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1.5">
+              <div class="flex justify-between gap-2"><span class="text-slate-500">Tanggal Latihan:</span><strong class="text-slate-900">${formatDobId(req.date)} (${escapeHtmlSafe(req.sessionDay || ('Sesi ' + defaultSess))})</strong></div>
+              <div class="flex justify-between gap-2"><span class="text-slate-500">Waktu Kirim:</span><span class="text-slate-700">${formatRegTimestamp(req.submittedAt)}</span></div>
+              <div class="pt-1 border-t border-slate-100">
+                <div class="text-[11px] font-semibold text-slate-500 mb-0.5">Alasan:</div>
+                <p class="text-slate-800 font-medium leading-snug">"${escapeHtmlSafe(req.reason || '-')}"</p>
+              </div>
+            </div>
+
+            ${isApproved ? `
+              <div class="bg-emerald-100/70 border border-emerald-200 rounded-xl px-3 py-2 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                <span>Dicatat di <strong>Minggu ke-${req.approvedWeek || '-'} • Sesi ${req.approvedSession || '-'}</strong> oleh ${escapeHtmlSafe(req.approvedBy || 'Pelatih')}</span>
+                <button type="button" data-open-approved-absensi="${escapeHtmlSafe(req.id)}" class="font-extrabold text-emerald-800 hover:underline">Buka Absensi &rarr;</button>
+              </div>
+            ` : `
+              <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 rounded-xl p-2.5">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Catat ke Minggu</label>
+                  <select data-izin-week="${escapeHtmlSafe(req.id)}" class="w-full text-xs font-bold border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    ${weekOptionsHtml}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sesi Latihan</label>
+                  <select data-izin-session="${escapeHtmlSafe(req.id)}" class="w-full text-xs font-bold border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    ${sessOptionsHtml}
+                  </select>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <div class="flex items-center gap-1.5">
+                  ${st && (st.hpOrtu || st.hpSiswa) ? `
+                    <button type="button" data-wa-izin="${escapeHtmlSafe(req.id)}" class="px-2.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center gap-1 transition">
+                      <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WA Ortu
+                    </button>
+                  ` : ''}
+                  <button type="button" data-reject-izin="${escapeHtmlSafe(req.id)}" class="px-2.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center gap-1 transition">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus
+                  </button>
+                </div>
+                <button type="button" data-approve-izin="${escapeHtmlSafe(req.id)}" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition">
+                  <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-300"></i> ACC &amp; Catat ke Absensi
+                </button>
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('button[data-approve-izin]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const reqId = btn.dataset.approveIzin;
+          const card = listEl.querySelector(`[data-izin-card="${CSS.escape(reqId)}"]`);
+          const w = Number(card?.querySelector(`[data-izin-week="${CSS.escape(reqId)}"]`)?.value) || selectedWeek;
+          const s = Number(card?.querySelector(`[data-izin-session="${CSS.escape(reqId)}"]`)?.value) || selectedSession;
+          approveLeaveToAttendance(reqId, w, s);
+        });
+      });
+
+      listEl.querySelectorAll('button[data-reject-izin]').forEach(btn => {
+        btn.addEventListener('click', () => rejectLeaveRequest(btn.dataset.rejectIzin));
+      });
+
+      listEl.querySelectorAll('button[data-wa-izin]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const req = state.leaveRequests.find(r => r.id === btn.dataset.waIzin);
+          const st = resolveStudentForLeave(req);
+          if (!req || !st) return;
+          const msg = `Halo Bapak/Ibu Orang Tua dari *${st.nama}* (${getStudentKu(st)}), kami dari *${state.settings.academyName}* sudah menerima pengajuan *${req.typeLabel || 'Izin'}* untuk tanggal ${formatDobId(req.date)}. Terima kasih atas konfirmasinya.`;
+          openWhatsApp(st.hpOrtu || st.hpSiswa, msg, 'Nomor WA orang tua belum diisi di Data Siswa.');
+        });
+      });
+
+      listEl.querySelectorAll('button[data-open-approved-absensi]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const req = state.leaveRequests.find(r => r.id === btn.dataset.openApprovedAbsensi);
+          if (!req) return;
+          if (req.approvedWeek) {
+            selectedWeek = Number(req.approvedWeek);
+            const selW = document.getElementById('selectWeek');
+            if (selW) selW.value = selectedWeek;
+          }
+          if (req.approvedSession) selectedSession = Number(req.approvedSession);
+          switchTab('absensi');
+        });
+      });
+    }
+
+    function approveLeaveToAttendance(reqId, weekNum, sessionNum) {
+      const req = (state.leaveRequests || []).find(r => r.id === reqId);
+      if (!req) return;
+      const st = resolveStudentForLeave(req);
+      if (!st) {
+        showToast('Data siswa dengan kode member tersebut tidak ditemukan di Data Siswa.');
+        return;
+      }
+
+      const w = Math.max(1, Math.min(TOTAL_WEEKS, Number(weekNum) || selectedWeek));
+      const s = Math.max(1, Math.min(SESSIONS_PER_WEEK, Number(sessionNum) || selectedSession));
+      const key = getSessionKey(w, s);
+      const statusCode = req.type === 'S' ? 'S' : 'I';
+      const statusWord = statusCode === 'S' ? 'Sakit' : 'Izin';
+
+      if (!state.attendance[key]) state.attendance[key] = {};
+      state.attendance[key][st.id] = statusCode;
+      setAttendanceMeta(key, st.id, statusCode);
+
+      const user = getCurrentUser();
+      req.status = 'approved';
+      req.approvedWeek = w;
+      req.approvedSession = s;
+      req.approvedBy = user ? user.nama : (state.settings.defaultCoach || 'Pelatih');
+      req.approvedAt = new Date().toISOString();
+
+      const dayName = (state.settings.sessionDays && state.settings.sessionDays[s - 1]) ? state.settings.sessionDays[s - 1] : `Sesi ${s}`;
+      lastApprovedLeaveTarget = {
+        week: w,
+        session: s,
+        summary: `${st.nama} (${getStudentKu(st)}) otomatis ditandai ${statusWord} (${statusCode}) di Minggu ke-${w} • Sesi ${s} (${dayName})`
+      };
+
+      recordActivity(`ACC ${statusWord} siswa: ${st.nama} (${st.memberNo}) -> Absensi M${w}-S${s}`);
+      saveState();
+      updatePendingRegBadges();
+      renderIzinView();
+      if (window.lucide) lucide.createIcons();
+      showToast(`${st.nama} otomatis tercatat ${statusWord} (${statusCode}) di Absensi M${w}-S${s}!`);
+    }
+
+    async function rejectLeaveRequest(reqId) {
+      const idx = (state.leaveRequests || []).findIndex(r => r.id === reqId);
+      if (idx === -1) return;
+      const req = state.leaveRequests[idx];
+      const st = resolveStudentForLeave(req);
+      const displayName = st ? st.nama : (req.nama || req.memberNo);
+      const ok = await openAppConfirm(
+        'Hapus Pengajuan Izin?',
+        `Pengajuan ${req.typeLabel || 'Izin'} atas nama "${displayName}" tanggal ${formatDobId(req.date)} akan dihapus dari daftar.`,
+        'Ya, Hapus'
+      );
+      if (!ok) return;
+
+      state.leaveRequests.splice(idx, 1);
+      if (!Array.isArray(state.handledLeaveIds)) state.handledLeaveIds = [];
+      state.handledLeaveIds.unshift(req.id);
+      if (state.handledLeaveIds.length > 200) {
+        state.handledLeaveIds = state.handledLeaveIds.slice(0, 200);
+      }
+      recordActivity(`Hapus pengajuan izin: ${displayName}`);
+      saveState();
+      updatePendingRegBadges();
+      renderIzinView();
+      if (window.lucide) lucide.createIcons();
+      showToast(`Pengajuan izin ${displayName} dihapus.`);
+    }
+
     let pendingStudentPhoto = '';
 
     function renderStudentPhotoPreview(photoData) {
@@ -5463,6 +5920,59 @@
       } else {
         showToast('Siswa ini belum memiliki foto.');
       }
+    });
+
+    // Event Listeners untuk Tab Pengajuan Izin (Pelatih & Admin)
+    document.getElementById('btnRefreshIzin').addEventListener('click', async () => {
+      showToast('Memeriksa pengajuan izin terbaru dari Cloud...');
+      await autoPullFromCloud(false);
+      renderIzinView();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('btnCopyIzinUrl').addEventListener('click', () => {
+      const izinUrl = getLeavePageUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(izinUrl).then(() => showToast('Link form pengajuan izin disalin!')).catch(() => {
+          const inp = document.getElementById('izinFormPublicUrl');
+          if (inp) { inp.select(); document.execCommand('copy'); }
+          showToast('Link form izin disalin!');
+        });
+      } else {
+        const inp = document.getElementById('izinFormPublicUrl');
+        if (inp) { inp.select(); document.execCommand('copy'); }
+        showToast('Link form izin disalin!');
+      }
+    });
+
+    document.getElementById('btnShareIzinWa').addEventListener('click', () => {
+      const izinUrl = getLeavePageUrl();
+      const shareText = `Halo Bapak/Ibu & Siswa *${state.settings.academyName}*!\nJika berhalangan hadir latihan (Izin / Sakit), silakan ajukan melalui link berikut menggunakan *Kode Member (BUFA-XXXXXX)* dan *Tanggal Lahir*:\n\n${izinUrl}\n\nPengajuan langsung masuk ke daftar pelatih & absensi. Terima kasih!`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
+    });
+
+    document.getElementById('btnJumpAbsensiFromIzin').addEventListener('click', () => {
+      if (lastApprovedLeaveTarget) {
+        selectedWeek = lastApprovedLeaveTarget.week;
+        selectedSession = lastApprovedLeaveTarget.session;
+        const selW = document.getElementById('selectWeek');
+        if (selW) selW.value = selectedWeek;
+      }
+      switchTab('absensi');
+    });
+
+    document.getElementById('izinFilterStatus').addEventListener('change', () => {
+      renderIzinView();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('izinFilterKu').addEventListener('change', () => {
+      renderIzinView();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('btnGoIzinFromAbsensi').addEventListener('click', () => {
+      switchTab('izin');
     });
 
     document.getElementById('btnExportJson').addEventListener('click', () => {
