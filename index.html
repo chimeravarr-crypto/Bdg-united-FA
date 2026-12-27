@@ -1243,19 +1243,19 @@
             </div>
           </div>
 
-          <!-- Pemilih Skuad Otomatis per KU -->
+          <!-- Pemilih Skuad Otomatis per KU (Pemain Inti & Cadangan) -->
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div class="text-xs font-extrabold text-slate-900">Pilih Pemain Skuad (<span id="trnSquadSelectedCount" class="text-emerald-700">0 dipilih</span>)</div>
-                <div class="text-[11px] text-slate-500">Centang siswa yang masuk daftar main untuk acara ini.</div>
+                <div class="text-[11px] text-slate-500">Centang pemain lalu tentukan statusnya: <strong class="text-emerald-700">Inti</strong> atau <strong class="text-amber-700">Cadangan</strong>.</div>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" id="btnTrnSelectAllSquad" class="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[11px] font-bold transition">Pilih Semua</button>
+                <button type="button" id="btnTrnSelectAllSquad" class="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[11px] font-bold transition">Pilih Semua (Inti)</button>
                 <button type="button" id="btnTrnClearSquad" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-bold transition">Kosongkan</button>
               </div>
             </div>
-            <div id="trnSquadPickerList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-0.5"></div>
+            <div id="trnSquadPickerList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5"></div>
           </div>
         </div>
 
@@ -4904,7 +4904,12 @@
     }
 
     /* ---------------- TAB 9: TURNAMEN & SPARING (PELATIH & ADMIN) ---------------- */
-    let draftSquadSet = new Set();
+    let draftSquadMap = new Map(); // studentId -> 'inti' | 'cadangan'
+
+    function getTournamentPlayerRole(trn, studentId) {
+      if (trn && trn.squadRoles && trn.squadRoles[studentId] === 'cadangan') return 'cadangan';
+      return 'inti';
+    }
 
     function getPortalJadwalUrl() {
       try {
@@ -4917,7 +4922,17 @@
 
     function updateDraftSquadCounter() {
       const el = document.getElementById('trnSquadSelectedCount');
-      if (el) el.textContent = `${draftSquadSet.size} dipilih`;
+      if (!el) return;
+      let intiCount = 0;
+      let cadanganCount = 0;
+      draftSquadMap.forEach(role => {
+        if (role === 'cadangan') cadanganCount += 1;
+        else intiCount += 1;
+      });
+      const total = draftSquadMap.size;
+      el.textContent = total === 0
+        ? '0 dipilih'
+        : `${total} dipilih (${intiCount} Inti • ${cadanganCount} Cadangan)`;
     }
 
     function renderTournamentSquadPicker(targetKu) {
@@ -4931,33 +4946,53 @@
       }
 
       listEl.innerHTML = candidates.map(st => {
-        const checked = draftSquadSet.has(st.id);
+        const role = draftSquadMap.get(st.id) || '';
+        const checked = Boolean(role);
+        const isInti = role === 'inti';
+        const isCadangan = role === 'cadangan';
         const att = getStudentAttendanceSummary(st.id);
+        const cardTone = isInti
+          ? 'border-emerald-500 bg-emerald-50/90'
+          : (isCadangan ? 'border-amber-400 bg-amber-50/80' : 'border-slate-200 bg-white hover:bg-slate-50');
         return `
-          <label class="flex items-center gap-2.5 p-2 rounded-xl border ${checked ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white hover:bg-slate-50'} cursor-pointer transition select-none">
-            <input type="checkbox" data-squad-check="${escapeHtmlSafe(st.id)}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-emerald-700 rounded shrink-0" />
-            ${st.foto
-              ? `<img src="${st.foto}" alt="${escapeHtmlSafe(st.nama)}" class="w-8 h-8 rounded-full object-cover object-top border border-emerald-200 shrink-0" />`
-              : `<div class="w-8 h-8 rounded-full bg-emerald-700 text-amber-200 text-[11px] font-bold flex items-center justify-center shrink-0">#${escapeHtmlSafe(st.no)}</div>`
-            }
-            <div class="min-w-0 flex-1">
-              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtmlSafe(st.nama)}</div>
-              <div class="text-[10px] text-slate-500 truncate">${escapeHtmlSafe(getStudentKu(st))} • #${escapeHtmlSafe(st.no)} • ${escapeHtmlSafe(st.posisi)} • Hadir ${att.pct}%</div>
+          <div data-squad-card="${escapeHtmlSafe(st.id)}" class="flex flex-col gap-2 p-2.5 rounded-xl border ${cardTone} transition select-none">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" data-squad-check="${escapeHtmlSafe(st.id)}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-emerald-700 rounded shrink-0" />
+              ${st.foto
+                ? `<img src="${st.foto}" alt="${escapeHtmlSafe(st.nama)}" class="w-8 h-8 rounded-full object-cover object-top border border-emerald-200 shrink-0" />`
+                : `<div class="w-8 h-8 rounded-full bg-emerald-700 text-amber-200 text-[11px] font-bold flex items-center justify-center shrink-0">#${escapeHtmlSafe(st.no)}</div>`
+              }
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-slate-900 truncate">${escapeHtmlSafe(st.nama)}</div>
+                <div class="text-[10px] text-slate-500 truncate">${escapeHtmlSafe(getStudentKu(st))} • #${escapeHtmlSafe(st.no)} • ${escapeHtmlSafe(st.posisi)} • Hadir ${att.pct}%</div>
+              </div>
+            </label>
+            <div class="flex items-center gap-1.5 pl-6">
+              <button type="button" data-squad-role-btn="${escapeHtmlSafe(st.id)}" data-role="inti" class="flex-1 py-1 px-2 rounded-lg text-[10px] font-extrabold border transition ${isInti ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400 hover:text-emerald-800'}">Pemain Inti</button>
+              <button type="button" data-squad-role-btn="${escapeHtmlSafe(st.id)}" data-role="cadangan" class="flex-1 py-1 px-2 rounded-lg text-[10px] font-extrabold border transition ${isCadangan ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:border-amber-400 hover:text-amber-800'}">Cadangan</button>
             </div>
-          </label>
+          </div>
         `;
       }).join('');
 
       listEl.querySelectorAll('input[data-squad-check]').forEach(chk => {
         chk.addEventListener('change', () => {
           const sid = chk.dataset.squadCheck;
-          if (chk.checked) draftSquadSet.add(sid);
-          else draftSquadSet.delete(sid);
-          const lbl = chk.closest('label');
-          if (lbl) {
-            lbl.className = `flex items-center gap-2.5 p-2 rounded-xl border ${chk.checked ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white hover:bg-slate-50'} cursor-pointer transition select-none`;
+          if (chk.checked) {
+            if (!draftSquadMap.has(sid)) draftSquadMap.set(sid, 'inti');
+          } else {
+            draftSquadMap.delete(sid);
           }
-          updateDraftSquadCounter();
+          renderTournamentSquadPicker(targetKu);
+        });
+      });
+
+      listEl.querySelectorAll('button[data-squad-role-btn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sid = btn.dataset.squadRoleBtn;
+          const nextRole = btn.dataset.role === 'cadangan' ? 'cadangan' : 'inti';
+          draftSquadMap.set(sid, nextRole);
+          renderTournamentSquadPicker(targetKu);
         });
       });
 
@@ -4979,7 +5014,10 @@
         document.getElementById('inputTrnTime').value = trn.time || '';
         document.getElementById('inputTrnLocation').value = trn.location || '';
         document.getElementById('inputTrnNotes').value = trn.notes || '';
-        draftSquadSet = new Set(Array.isArray(trn.squadIds) ? trn.squadIds : []);
+        draftSquadMap = new Map();
+        (Array.isArray(trn.squadIds) ? trn.squadIds : []).forEach(id => {
+          draftSquadMap.set(id, getTournamentPlayerRole(trn, id));
+        });
       } else {
         titleEl.textContent = 'Buat Jadwal Turnamen / Sparing';
         document.getElementById('editTournamentId').value = '';
@@ -4991,7 +5029,7 @@
         document.getElementById('inputTrnTime').value = '07:30 WITA';
         document.getElementById('inputTrnLocation').value = '';
         document.getElementById('inputTrnNotes').value = 'Jersey hijau-emas, kumpul 30 menit sebelum kick-off';
-        draftSquadSet = new Set();
+        draftSquadMap = new Map();
       }
       renderTournamentSquadPicker(document.getElementById('inputTrnKu').value);
       modal.classList.remove('hidden');
@@ -5008,14 +5046,29 @@
     function shareTournamentToWa(trn) {
       if (!trn) return;
       const squadStudents = (Array.isArray(trn.squadIds) ? trn.squadIds : [])
-        .map(id => state.students.find(s => s.id === id))
+        .map(id => {
+          const st = state.students.find(s => s.id === id);
+          if (!st) return null;
+          return { student: st, role: getTournamentPlayerRole(trn, id) };
+        })
         .filter(Boolean);
-      const squadText = squadStudents.length > 0
-        ? squadStudents.map((s, i) => `${i + 1}. ${s.nama} (#${s.no} • ${s.posisi})`).join('\n')
-        : '(Skuad akan segera diumumkan pelatih)';
+      const intiList = squadStudents.filter(x => x.role !== 'cadangan');
+      const cadanganList = squadStudents.filter(x => x.role === 'cadangan');
+
+      let squadText = '(Skuad akan segera diumumkan pelatih)';
+      if (squadStudents.length > 0) {
+        const parts = [];
+        if (intiList.length > 0) {
+          parts.push(`*Pemain Inti (${intiList.length}):*\n` + intiList.map((x, i) => `${i + 1}. ${x.student.nama} (#${x.student.no} • ${x.student.posisi})`).join('\n'));
+        }
+        if (cadanganList.length > 0) {
+          parts.push(`*Pemain Cadangan (${cadanganList.length}):*\n` + cadanganList.map((x, i) => `${i + 1}. ${x.student.nama} (#${x.student.no} • ${x.student.posisi})`).join('\n'));
+        }
+        squadText = parts.join('\n\n');
+      }
       const portalUrl = getPortalJadwalUrl();
       const kuLabel = trn.ku === 'ALL' ? 'Semua KU' : trn.ku;
-      const msg = `*INFO ${(trn.type || 'TURNAMEN').toUpperCase()} — ${state.settings.academyName.toUpperCase()}*\n\n🏆 *${trn.title}*\n• Kelompok Usia: *${kuLabel}*\n• Tanggal: *${formatDobId(trn.date)}*${trn.time ? ' • Jam: *' + trn.time + '*' : ''}\n• Lokasi: ${trn.location || '-'}${trn.notes ? '\n• Catatan: ' + trn.notes : ''}\n\n*Daftar Skuad Terpilih (${squadStudents.length} Pemain):*\n${squadText}\n\nCek jadwal & status skuad langsung di Portal Siswa:\n${portalUrl}`;
+      const msg = `*INFO ${(trn.type || 'TURNAMEN').toUpperCase()} — ${state.settings.academyName.toUpperCase()}*\n\n🏆 *${trn.title}*\n• Kelompok Usia: *${kuLabel}*\n• Tanggal: *${formatDobId(trn.date)}*${trn.time ? ' • Jam: *' + trn.time + '*' : ''}\n• Lokasi: ${trn.location || '-'}${trn.notes ? '\n• Catatan: ' + trn.notes : ''}\n\n*Daftar Skuad Terpilih (${squadStudents.length} Pemain):*\n${squadText}\n\nCek jadwal & daftar lengkap tim di Portal Siswa:\n${portalUrl}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     }
 
@@ -5070,7 +5123,7 @@
               <i data-lucide="trophy" class="w-6 h-6"></i>
             </div>
             <div class="text-sm font-bold text-slate-800">Belum ada jadwal turnamen atau sparing</div>
-            <p class="text-xs text-slate-500 max-w-md mx-auto">Klik tombol <strong>Buat Jadwal Baru</strong> di atas untuk menambahkan jadwal per KU sekaligus memilih pemain yang main.</p>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">Klik tombol <strong>Buat Jadwal Baru</strong> di atas untuk menambahkan jadwal per KU sekaligus memilih Pemain Inti &amp; Cadangan.</p>
           </div>
         `;
         return;
@@ -5081,9 +5134,15 @@
         const isSparing = trn.type === 'Sparing';
         const isPast = trn.date && trn.date < todayStr;
         const kuLabel = trn.ku === 'ALL' ? 'Semua KU' : trn.ku;
-        const squadPlayers = (Array.isArray(trn.squadIds) ? trn.squadIds : [])
-          .map(id => state.students.find(s => s.id === id))
+        const squadEntries = (Array.isArray(trn.squadIds) ? trn.squadIds : [])
+          .map(id => {
+            const st = state.students.find(s => s.id === id);
+            if (!st) return null;
+            return { student: st, role: getTournamentPlayerRole(trn, id) };
+          })
           .filter(Boolean);
+        const intiPlayers = squadEntries.filter(x => x.role !== 'cadangan').map(x => x.student);
+        const cadanganPlayers = squadEntries.filter(x => x.role === 'cadangan').map(x => x.student);
 
         return `
           <div class="border ${isPast ? 'border-slate-200 bg-slate-50/70' : 'border-emerald-200 bg-white'} rounded-2xl p-4 flex flex-col justify-between gap-3.5 shadow-sm">
@@ -5094,7 +5153,7 @@
                   <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-700 text-white">${escapeHtmlSafe(kuLabel)}</span>
                   ${isPast ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">Selesai</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Akan Datang</span>'}
                 </div>
-                <span class="text-xs font-extrabold text-emerald-800">${squadPlayers.length} Pemain</span>
+                <span class="text-xs font-extrabold text-emerald-800">${squadEntries.length} Pemain${squadEntries.length > 0 ? ` (${intiPlayers.length} Inti • ${cadanganPlayers.length} Cadangan)` : ''}</span>
               </div>
 
               <div class="font-extrabold text-base text-slate-900 leading-snug">${escapeHtmlSafe(trn.title)}</div>
@@ -5105,17 +5164,37 @@
                 ${trn.notes ? `<div class="flex items-start gap-1.5 text-[11px] text-slate-600"><i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span>${escapeHtmlSafe(trn.notes)}</span></div>` : ''}
               </div>
 
-              <div class="space-y-1.5 pt-1">
-                <div class="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Skuad Pemain Terpilih:</div>
-                ${squadPlayers.length > 0 ? `
-                  <div class="flex flex-wrap gap-1.5">
-                    ${squadPlayers.map(st => `
-                      <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-950">
-                        <strong class="text-amber-700">#${escapeHtmlSafe(st.no)}</strong> ${escapeHtmlSafe(st.nama)}
-                      </span>
-                    `).join('')}
-                  </div>
-                ` : `<div class="text-xs italic text-slate-400">Belum ada pemain dipilih. Klik "Edit Skuad" untuk mencentang pemain.</div>`}
+              <div class="space-y-2 pt-1">
+                ${squadEntries.length > 0 ? `
+                  ${intiPlayers.length > 0 ? `
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-extrabold uppercase tracking-wide">Pemain Inti (${intiPlayers.length})</span>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${intiPlayers.map(st => `
+                          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-950">
+                            <strong class="text-emerald-700">#${escapeHtmlSafe(st.no)}</strong> ${escapeHtmlSafe(st.nama)}
+                          </span>
+                        `).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+                  ${cadanganPlayers.length > 0 ? `
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold uppercase tracking-wide">Cadangan (${cadanganPlayers.length})</span>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${cadanganPlayers.map(st => `
+                          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-950">
+                            <strong class="text-amber-700">#${escapeHtmlSafe(st.no)}</strong> ${escapeHtmlSafe(st.nama)}
+                          </span>
+                        `).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+                ` : `<div class="text-xs italic text-slate-400">Belum ada pemain dipilih. Klik "Edit Skuad" untuk memilih Pemain Inti &amp; Cadangan.</div>`}
               </div>
             </div>
 
@@ -6512,7 +6591,11 @@
       // Pertahankan hanya pemain yang cocok dengan KU baru (kecuali ALL)
       if (targetKu !== 'ALL') {
         const validIds = new Set(state.students.filter(s => !s.lulus && getStudentKu(s) === targetKu).map(s => s.id));
-        draftSquadSet = new Set([...draftSquadSet].filter(id => validIds.has(id)));
+        const nextMap = new Map();
+        draftSquadMap.forEach((role, id) => {
+          if (validIds.has(id)) nextMap.set(id, role);
+        });
+        draftSquadMap = nextMap;
       }
       renderTournamentSquadPicker(targetKu);
     });
@@ -6521,12 +6604,14 @@
       const targetKu = document.getElementById('inputTrnKu').value;
       state.students
         .filter(st => !st.lulus && (targetKu === 'ALL' || getStudentKu(st) === targetKu))
-        .forEach(st => draftSquadSet.add(st.id));
+        .forEach(st => {
+          if (!draftSquadMap.has(st.id)) draftSquadMap.set(st.id, 'inti');
+        });
       renderTournamentSquadPicker(targetKu);
     });
 
     document.getElementById('btnTrnClearSquad').addEventListener('click', () => {
-      draftSquadSet.clear();
+      draftSquadMap.clear();
       renderTournamentSquadPicker(document.getElementById('inputTrnKu').value);
     });
 
@@ -6543,7 +6628,11 @@
       const notes = document.getElementById('inputTrnNotes').value.trim();
       if (!title || !date || !location) return;
 
-      const squadIds = [...draftSquadSet];
+      const squadIds = [...draftSquadMap.keys()];
+      const squadRoles = {};
+      draftSquadMap.forEach((role, id) => {
+        squadRoles[id] = role === 'cadangan' ? 'cadangan' : 'inti';
+      });
       const user = getCurrentUser();
       const author = user ? user.nama : (state.settings.defaultCoach || 'Pelatih');
 
@@ -6552,7 +6641,7 @@
         if (idx !== -1) {
           state.tournaments[idx] = {
             ...state.tournaments[idx],
-            type, title, ku, date, time, location, notes, squadIds,
+            type, title, ku, date, time, location, notes, squadIds, squadRoles,
             updatedBy: author,
             updatedAt: new Date().toISOString()
           };
@@ -6562,7 +6651,7 @@
       } else {
         state.tournaments.push({
           id: 'trn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          type, title, ku, date, time, location, notes, squadIds,
+          type, title, ku, date, time, location, notes, squadIds, squadRoles,
           createdBy: author,
           createdAt: new Date().toISOString()
         });

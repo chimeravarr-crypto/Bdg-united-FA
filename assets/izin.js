@@ -254,6 +254,19 @@ function getPositionGroupOrder(pos) {
   return { idx: 5, label: 'Pemain' };
 }
 
+function getTournamentPlayerRole(trn, studentId) {
+  if (trn && trn.squadRoles && trn.squadRoles[studentId] === 'cadangan') return 'cadangan';
+  return 'inti';
+}
+
+function sortPlayersByPosAndName(players) {
+  return [...players].sort((a, b) => {
+    const posDiff = getPositionGroupOrder(a.posisi).idx - getPositionGroupOrder(b.posisi).idx;
+    if (posDiff !== 0) return posDiff;
+    return String(a.nama || '').localeCompare(String(b.nama || ''), 'id');
+  });
+}
+
 function renderPortalTournaments() {
   if (!verifiedStudent || !cachedCloudState) return;
   const myKu = getStudentKu(verifiedStudent);
@@ -295,7 +308,7 @@ function renderPortalTournaments() {
     listEl.innerHTML = `
       <div class="trn-empty-box">
         <div class="trn-empty-title">Belum Ada Jadwal Turnamen / Sparing untuk ${escapeHtml(showAllKuTournaments ? 'Semua KU' : myKu)}</div>
-        <p class="trn-empty-desc">Begitu pelatih merilis jadwal turnamen atau sparing untuk ${escapeHtml(myKu)}, jadwal dan daftar pemain terpilih akan otomatis muncul di sini.</p>
+        <p class="trn-empty-desc">Begitu pelatih merilis jadwal turnamen atau sparing untuk ${escapeHtml(myKu)}, jadwal dan daftar lengkap tim (Pemain Inti &amp; Cadangan) akan otomatis muncul di sini.</p>
       </div>
     `;
     return;
@@ -304,6 +317,7 @@ function renderPortalTournaments() {
   listEl.innerHTML = visibleEvents.map(trn => {
     const squadIds = Array.isArray(trn.squadIds) ? trn.squadIds : [];
     const isMeInSquad = squadIds.includes(verifiedStudent.id);
+    const myRole = isMeInSquad ? getTournamentPlayerRole(trn, verifiedStudent.id) : '';
     const hasSquadList = squadIds.length > 0;
     const isSparing = trn.type === 'Sparing';
     const isPast = trn.date && trn.date < todayStr;
@@ -311,44 +325,88 @@ function renderPortalTournaments() {
     const dayName = getDayNameId(trn.date);
 
     let bannerClass = 'is-tbd';
-    let bannerText = 'Daftar pemain yang main segera diumumkan pelatih';
-    if (isMeInSquad) {
+    let bannerText = 'Daftar tim pertandingan segera diumumkan pelatih';
+    if (isMeInSquad && myRole === 'cadangan') {
+      bannerClass = 'is-in-reserve';
+      bannerText = '★ KAMU MASUK TIM — PEMAIN CADANGAN!';
+    } else if (isMeInSquad) {
       bannerClass = 'is-in';
-      bannerText = '✓ KAMU MASUK SKUAD PERTANDINGAN INI!';
+      bannerText = '★ KAMU MASUK TIM — PEMAIN INTI!';
     } else if (hasSquadList && (trn.ku === myKu || trn.ku === 'ALL')) {
       bannerClass = 'is-out';
-      bannerText = 'Belum masuk skuad kali ini — Tetap semangat latihan!';
+      bannerText = 'Belum masuk daftar tim kali ini — Tetap semangat latihan!';
     } else if (hasSquadList) {
       bannerClass = 'is-out';
       bannerText = `Jadwal khusus ${kuLabel}`;
     }
 
-    // Kumpulkan pemain terpilih & kelompokkan per posisi
-    const squadPlayers = squadIds
-      .map(id => allStudents.find(s => s.id === id))
+    // Kumpulkan semua anggota tim & pisahkan Pemain Inti vs Cadangan
+    const squadEntries = squadIds
+      .map(id => {
+        const st = allStudents.find(s => s.id === id);
+        if (!st) return null;
+        return { student: st, role: getTournamentPlayerRole(trn, id) };
+      })
       .filter(Boolean);
 
-    const grouped = new Map();
-    squadPlayers.forEach(st => {
-      const grp = getPositionGroupOrder(st.posisi);
-      if (!grouped.has(grp.idx)) grouped.set(grp.idx, { label: grp.label, players: [] });
-      grouped.get(grp.idx).players.push(st);
-    });
-    const sortedGroups = [...grouped.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]);
+    const intiPlayers = sortPlayersByPosAndName(
+      squadEntries.filter(x => x.role !== 'cadangan').map(x => x.student)
+    );
+    const cadanganPlayers = sortPlayersByPosAndName(
+      squadEntries.filter(x => x.role === 'cadangan').map(x => x.student)
+    );
 
-    const squadHtml = sortedGroups.length > 0
-      ? sortedGroups.map(g => `
-          <div class="trn-pos-group">
-            <div class="trn-pos-label">${escapeHtml(g.label)} (${g.players.length})</div>
+    const renderPlayerChip = (st, roleType) => {
+      const isMe = st.id === verifiedStudent.id;
+      const posShort = getPositionGroupOrder(st.posisi).label;
+      const roleLabel = roleType === 'cadangan' ? 'Cadangan' : 'Inti';
+      const roleClass = roleType === 'cadangan' ? 'is-cadangan' : 'is-inti';
+      return `
+        <div class="trn-player-chip ${roleClass} ${isMe ? 'is-me' : ''}">
+          <span class="chip-no">#${escapeHtml(st.no)}</span>
+          <span class="chip-name">${isMe ? '★ ' : ''}${escapeHtml(st.nama)}</span>
+          <span class="chip-pos">${escapeHtml(posShort)}</span>
+          <span class="chip-role-badge ${roleClass}">${roleLabel}</span>
+          ${isMe ? '<span class="chip-me-badge">KAMU</span>' : ''}
+        </div>
+      `;
+    };
+
+    let squadHtml = `<p class="field-hint">Daftar pemain yang berangkat sedang disiapkan oleh pelatih.</p>`;
+    if (squadEntries.length > 0) {
+      const sections = [];
+      if (intiPlayers.length > 0) {
+        sections.push(`
+          <div class="trn-role-section is-inti">
+            <div class="trn-role-header">
+              <span class="trn-role-pill is-inti">Pemain Inti</span>
+              <span class="trn-role-count">${intiPlayers.length} Pemain</span>
+            </div>
             <div class="trn-player-chips">
-              ${g.players.map(st => {
-                const isMe = st.id === verifiedStudent.id;
-                return `<span class="trn-player-chip ${isMe ? 'is-me' : ''}"><span class="chip-no">#${escapeHtml(st.no)}</span> ${escapeHtml(st.nama)}${isMe ? ' (Kamu)' : ''}</span>`;
-              }).join('')}
+              ${intiPlayers.map(st => renderPlayerChip(st, 'inti')).join('')}
             </div>
           </div>
-        `).join('')
-      : `<p class="field-hint">Daftar pemain yang berangkat sedang disiapkan oleh pelatih.</p>`;
+        `);
+      }
+      if (cadanganPlayers.length > 0) {
+        sections.push(`
+          <div class="trn-role-section is-cadangan">
+            <div class="trn-role-header">
+              <span class="trn-role-pill is-cadangan">Cadangan</span>
+              <span class="trn-role-count">${cadanganPlayers.length} Pemain</span>
+            </div>
+            <div class="trn-player-chips">
+              ${cadanganPlayers.map(st => renderPlayerChip(st, 'cadangan')).join('')}
+            </div>
+          </div>
+        `);
+      }
+      squadHtml = sections.join('');
+    }
+
+    const teamHeadingText = isMeInSquad
+      ? `Daftar Lengkap Tim Kamu (${squadEntries.length} Pemain • ${intiPlayers.length} Inti, ${cadanganPlayers.length} Cadangan)`
+      : `Daftar Lengkap Tim Pertandingan (${squadEntries.length} Pemain${squadEntries.length > 0 ? ` • ${intiPlayers.length} Inti, ${cadanganPlayers.length} Cadangan` : ''})`;
 
     return `
       <article class="trn-card ${isMeInSquad ? 'is-selected-me' : ''}">
@@ -371,7 +429,7 @@ function renderPortalTournaments() {
           </div>
 
           <div class="trn-squad-block">
-            <div class="trn-squad-heading">Pemain yang Main (${squadPlayers.length} Pemain)</div>
+            <div class="trn-squad-heading">${escapeHtml(teamHeadingText)}</div>
             ${squadHtml}
           </div>
         </div>
