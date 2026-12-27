@@ -7,7 +7,7 @@
 
 const LEAVE_CONFIG = {
   ACADEMY_NAME: 'Badung United Football Academy',
-  SYNC_URL: 'https://script.google.com/macros/s/AKfycbx4o4Xtf_55s9CG3OjEFPxfmwVfwWbXXTtHmDDpqks-TzCVTldsJZtddhgNorfERd_IhA/exec',
+  SYNC_URL: 'https://script.google.com/macros/s/AKfycbw8lsDu7RW93wUvQaHfSeuE6ZuZUZKi8O5EcW6pPvqnOyfZYZ4-7ut5kuHdhKj-mgSqhA/exec',
   ADMIN_WA_FALLBACK: '62895386867457',
   REMEMBER_KEY: 'bufa_portal_member_v1'
 };
