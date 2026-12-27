@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Badung United Football Academy — Leave Request Portal (izin.html)
+   Badung United Football Academy — Portal Siswa (Jadwal Turnamen & Ajukan Izin)
    Layered cleanly on top of assets/daftar.css
    ========================================================================== */
 
 .leave-shell {
-  max-width: 720px;
+  max-width: 780px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -18,6 +18,24 @@
   letter-spacing: 0.06em;
 }
 
+.remember-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--emerald-900);
+  cursor: pointer;
+  user-select: none;
+}
+
+.remember-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--emerald-700);
+  cursor: pointer;
+}
+
 .btn-verify-member {
   width: 100%;
   padding: 13px 18px;
@@ -25,7 +43,7 @@
   border: 1px solid rgba(255, 245, 200, 0.55);
   background: linear-gradient(135deg, var(--gold-300) 0%, var(--gold-500) 58%, var(--gold-600) 100%);
   color: var(--emerald-950);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -137,7 +155,7 @@
 }
 
 .btn-change-member {
-  padding: 8px 12px;
+  padding: 8px 13px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.1);
@@ -152,6 +170,287 @@
 
 .btn-change-member:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+
+/* Big Easy-to-Tap Portal Switcher (2 Big Buttons: Jadwal Turnamen & Ajukan Izin) */
+.portal-tab-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.portal-tab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 16px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.portal-tab-btn:hover {
+  border-color: var(--emerald-600);
+  background: var(--emerald-50);
+  transform: translateY(-1px);
+}
+
+.portal-tab-btn.is-active {
+  border-color: var(--emerald-800);
+  background: linear-gradient(145deg, var(--emerald-900) 0%, var(--emerald-800) 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 24px -10px rgba(4, 51, 35, 0.45);
+}
+
+.portal-tab-count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gold-100);
+  color: var(--gold-700);
+}
+
+.portal-tab-btn.is-active .portal-tab-count {
+  background: linear-gradient(135deg, var(--gold-300), var(--gold-500));
+  color: var(--emerald-950);
+}
+
+/* Tournament Schedule Cards inside Portal Siswa */
+.trn-portal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.trn-ku-scope-btn {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.trn-ku-scope-btn.is-active {
+  border-color: var(--emerald-700);
+  background: var(--emerald-50);
+  color: var(--emerald-900);
+}
+
+.trn-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.trn-card {
+  background: #ffffff;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.trn-card.is-selected-me {
+  border-color: var(--gold-500);
+}
+
+.trn-status-banner {
+  padding: 10px 18px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.trn-status-banner.is-in {
+  background: linear-gradient(135deg, #043927 0%, #07543b 100%);
+  color: var(--gold-300);
+  border-bottom: 2px solid var(--gold-500);
+}
+
+.trn-status-banner.is-out {
+  background: #f1f5f3;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.trn-status-banner.is-tbd {
+  background: var(--gold-100);
+  color: var(--gold-700);
+  border-bottom: 1px solid #ead496;
+}
+
+.trn-card-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trn-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.trn-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.trn-pill.is-turnamen {
+  background: var(--gold-100);
+  color: var(--gold-700);
+  border: 1px solid #ead496;
+}
+
+.trn-pill.is-sparing {
+  background: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.trn-pill.is-ku {
+  background: var(--emerald-800);
+  color: #ffffff;
+}
+
+.trn-card-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.trn-meta-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+
+.trn-meta-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.trn-meta-row strong {
+  color: var(--text-primary);
+}
+
+.trn-squad-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trn-squad-heading {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--emerald-800);
+}
+
+.trn-pos-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trn-pos-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.trn-player-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.trn-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.trn-player-chip .chip-no {
+  color: var(--emerald-700);
+  font-weight: 800;
+}
+
+.trn-player-chip.is-me {
+  background: linear-gradient(135deg, #fdf6df 0%, #f5e2a4 100%);
+  border-color: var(--gold-500);
+  color: var(--emerald-950);
+  box-shadow: 0 4px 10px -4px rgba(180, 133, 44, 0.45);
+}
+
+.trn-player-chip.is-me .chip-no {
+  color: var(--gold-700);
+}
+
+.trn-empty-box {
+  background: #ffffff;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 32px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.trn-empty-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.trn-empty-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  max-width: 440px;
 }
 
 /* Leave Type 2-Card Selector */
@@ -290,6 +589,10 @@
   .btn-change-member {
     width: 100%;
     text-align: center;
+  }
+
+  .portal-tab-grid {
+    grid-template-columns: 1fr;
   }
 
   .leave-type-grid {

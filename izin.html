@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pengajuan Izin Latihan — Badung United Football Academy</title>
-  <meta name="description" content="Formulir pengajuan izin atau sakit latihan siswa Badung United Football Academy menggunakan Kode Member dan Tanggal Lahir, terhubung langsung ke absensi pelatih." />
+  <title>Portal Siswa — Jadwal Turnamen &amp; Pengajuan Izin | Badung United FA</title>
+  <meta name="description" content="Portal Siswa Badung United Football Academy: cek jadwal turnamen &amp; sparing sesuai KU, lihat daftar pemain terpilih, dan ajukan izin latihan dengan Kode Member." />
   <link rel="icon" type="image/png" href="assets/logo-badung-united.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,7 +30,7 @@
     </svg>
 
     <div class="hero-inner">
-      <nav class="hero-topbar" aria-label="Navigasi pengajuan izin">
+      <nav class="hero-topbar" aria-label="Navigasi Portal Siswa">
         <a href="izin.html" class="brand-lockup">
           <img src="assets/logo-badung-united.png" alt="Logo Badung United FC" class="brand-crest" />
           <div>
@@ -52,10 +52,10 @@
       </nav>
 
       <div class="hero-body">
-        <div class="hero-eyebrow">Portal Izin Siswa &amp; Orang Tua</div>
-        <h1 class="hero-title">Pengajuan Izin Latihan</h1>
+        <div class="hero-eyebrow">Portal Satu Pintu — Siswa &amp; Orang Tua</div>
+        <h1 class="hero-title">Jadwal Turnamen &amp; Pengajuan Izin</h1>
         <p class="hero-subtitle">
-          Masukkan <strong>Kode Member</strong> dari Kartu Member (contoh: <code>BUFA-104821</code>) dan <strong>Tanggal Lahir</strong> siswa. Pengajuan izin atau sakit langsung terbaca di aplikasi Pelatih untuk dicatat ke Absensi.
+          Cukup masuk <strong>1 kali</strong> dengan <strong>Kode Member</strong> (<code>BUFA-XXXXXX</code>) dan <strong>Tanggal Lahir</strong> untuk melihat jadwal turnamen/sparing sesuai KU, siapa yang masuk skuad main, serta mengajukan izin latihan.
         </p>
       </div>
     </div>
@@ -67,8 +67,8 @@
       <div id="verifyStepCard" class="form-card">
         <div class="form-card-header">
           <div>
-            <h2 class="form-card-title">Langkah 1 — Verifikasi Kartu Member</h2>
-            <p class="form-card-desc">Nama siswa dan KU akan terbaca otomatis dari Kode Member Anda.</p>
+            <h2 class="form-card-title">Masuk dengan Kartu Member</h2>
+            <p class="form-card-desc">Nama siswa, KU, jadwal turnamen, dan form izin langsung otomatis menyesuaikan.</p>
           </div>
           <span id="cloudStatusChip" class="cloud-status-chip">Menghubungkan...</span>
         </div>
@@ -104,17 +104,22 @@
                 required
                 class="field-input"
               />
-              <p class="field-hint">Digunakan sebagai pengaman agar data tidak disalahgunakan.</p>
+              <p class="field-hint">Pengaman ringan agar hanya siswa/orang tua yang bisa mengakses.</p>
             </div>
           </div>
 
+          <label class="remember-row">
+            <input id="chkRememberMember" type="checkbox" checked />
+            <span>Ingat saya di HP ini (besok langsung masuk tanpa ketik kode lagi)</span>
+          </label>
+
           <button type="submit" id="btnVerifyMember" class="btn-verify-member">
-            Cek &amp; Verifikasi Member
+            Masuk Portal Siswa
           </button>
         </form>
       </div>
 
-      <!-- STEP 2: Form Pengajuan Izin (Muncul setelah verifikasi cocok) -->
+      <!-- STEP 2: Portal Siswa Terverifikasi (2 Tombol Besar: Jadwal Turnamen & Ajukan Izin) -->
       <div id="leaveFormStepWrap" class="is-hidden" style="display: flex; flex-direction: column; gap: 18px;">
         <!-- Kartu Identitas Terverifikasi -->
         <div class="verified-player-card">
@@ -130,85 +135,111 @@
               </div>
             </div>
           </div>
-          <button type="button" id="btnChangeMember" class="btn-change-member">Ganti Member</button>
+          <button type="button" id="btnChangeMember" class="btn-change-member">Ganti Anak</button>
         </div>
 
-        <!-- Form Detail Izin -->
-        <div class="form-card">
-          <div class="form-card-header">
-            <div>
-              <h2 class="form-card-title">Langkah 2 — Detail Pengajuan Izin</h2>
-              <p class="form-card-desc">Isi jenis ketidakhadiran, tanggal latihan, dan alasan singkat.</p>
+        <!-- 2 Tombol Besar Menu Utama Siswa -->
+        <div class="portal-tab-grid" role="tablist" aria-label="Menu Portal Siswa">
+          <button type="button" id="btnPortalTabJadwal" role="tab" class="portal-tab-btn is-active">
+            <span>Jadwal Turnamen &amp; Skuad</span>
+            <span id="portalTabJadwalCount" class="portal-tab-count">0</span>
+          </button>
+          <button type="button" id="btnPortalTabIzin" role="tab" class="portal-tab-btn">
+            <span>Ajukan Izin Latihan</span>
+          </button>
+        </div>
+
+        <!-- PANEL 1: JADWAL TURNAMEN & SPARING + SKUAD -->
+        <div id="portalTabJadwal" style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="trn-portal-toolbar">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              <button type="button" id="btnScopeMyKu" class="trn-ku-scope-btn is-active">Khusus KU Saya</button>
+              <button type="button" id="btnScopeAllKu" class="trn-ku-scope-btn">Lihat Semua KU</button>
             </div>
+            <button type="button" id="btnRefreshPortalData" class="trn-ku-scope-btn">Segarkan Jadwal</button>
           </div>
 
-          <form id="leaveForm" class="form-body" novalidate>
-            <div id="leaveAlertBox" class="form-alert is-error is-hidden" role="alert"></div>
+          <div id="portalTournamentList" class="trn-cards-stack"></div>
+        </div>
 
-            <div class="field-group">
-              <span class="field-label">Jenis Ketidakhadiran <span class="req-star">*</span></span>
-              <div class="leave-type-grid" role="radiogroup" aria-label="Jenis ketidakhadiran">
-                <label class="leave-type-option">
-                  <input type="radio" name="leaveType" id="typeIzin" value="I" checked required />
-                  <span class="leave-type-card">
-                    <span class="leave-type-tag is-izin">Kode: I</span>
-                    <span class="leave-type-title">Izin</span>
-                    <span class="leave-type-desc">Acara keluarga, kegiatan sekolah, atau keperluan penting lainnya.</span>
-                  </span>
-                </label>
-
-                <label class="leave-type-option">
-                  <input type="radio" name="leaveType" id="typeSakit" value="S" />
-                  <span class="leave-type-card">
-                    <span class="leave-type-tag is-sakit">Kode: S</span>
-                    <span class="leave-type-title">Sakit</span>
-                    <span class="leave-type-desc">Kurang enak badan, demam, cedera, atau sedang pemulihan.</span>
-                  </span>
-                </label>
+        <!-- PANEL 2: AJUKAN IZIN LATIHAN -->
+        <div id="portalTabIzin" class="is-hidden">
+          <div class="form-card">
+            <div class="form-card-header">
+              <div>
+                <h2 class="form-card-title">Formulir Pengajuan Izin Latihan</h2>
+                <p class="form-card-desc">Isi jenis ketidakhadiran, tanggal latihan, dan alasan singkat (tanpa upload bukti).</p>
               </div>
             </div>
 
-            <div class="field-grid">
-              <div class="field-group">
-                <label for="inputLeaveDate" class="field-label">
-                  <span>Tanggal Latihan <span class="req-star">*</span></span>
-                </label>
-                <input id="inputLeaveDate" name="leaveDate" type="date" required class="field-input" />
-              </div>
+            <form id="leaveForm" class="form-body" novalidate>
+              <div id="leaveAlertBox" class="form-alert is-error is-hidden" role="alert"></div>
 
               <div class="field-group">
-                <label for="inputLeaveSession" class="field-label">
-                  <span>Jadwal Sesi Latihan</span>
-                </label>
-                <select id="inputLeaveSession" name="leaveSession" class="field-input">
-                  <option value="1">Sesi 1 (Selasa)</option>
-                  <option value="2">Sesi 2 (Kamis)</option>
-                  <option value="3">Sesi 3 (Sabtu)</option>
-                </select>
+                <span class="field-label">Jenis Ketidakhadiran <span class="req-star">*</span></span>
+                <div class="leave-type-grid" role="radiogroup" aria-label="Jenis ketidakhadiran">
+                  <label class="leave-type-option">
+                    <input type="radio" name="leaveType" id="typeIzin" value="I" checked required />
+                    <span class="leave-type-card">
+                      <span class="leave-type-tag is-izin">Kode: I</span>
+                      <span class="leave-type-title">Izin</span>
+                      <span class="leave-type-desc">Acara keluarga, kegiatan sekolah, atau keperluan penting lainnya.</span>
+                    </span>
+                  </label>
+
+                  <label class="leave-type-option">
+                    <input type="radio" name="leaveType" id="typeSakit" value="S" />
+                    <span class="leave-type-card">
+                      <span class="leave-type-tag is-sakit">Kode: S</span>
+                      <span class="leave-type-title">Sakit</span>
+                      <span class="leave-type-desc">Kurang enak badan, demam, cedera, atau sedang pemulihan.</span>
+                    </span>
+                  </label>
+                </div>
               </div>
-            </div>
 
-            <div class="field-group">
-              <label for="inputLeaveReason" class="field-label">
-                <span>Alasan Singkat <span class="req-star">*</span></span>
-              </label>
-              <textarea
-                id="inputLeaveReason"
-                name="reason"
-                required
-                placeholder="Contoh: Demam sejak semalam / Ada ujian sekolah / Acara keluarga di luar kota"
-                class="field-textarea"
-              ></textarea>
-            </div>
+              <div class="field-grid">
+                <div class="field-group">
+                  <label for="inputLeaveDate" class="field-label">
+                    <span>Tanggal Latihan <span class="req-star">*</span></span>
+                  </label>
+                  <input id="inputLeaveDate" name="leaveDate" type="date" required class="field-input" />
+                </div>
 
-            <button type="submit" id="btnSubmitLeave" class="btn-submit-primary">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="22" y1="2" x2="11" y2="13"/>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-              </svg>
-              Kirim Pengajuan Izin ke Pelatih
-            </button>
-          </form>
+                <div class="field-group">
+                  <label for="inputLeaveSession" class="field-label">
+                    <span>Jadwal Sesi Latihan</span>
+                  </label>
+                  <select id="inputLeaveSession" name="leaveSession" class="field-input">
+                    <option value="1">Sesi 1 (Selasa)</option>
+                    <option value="2">Sesi 2 (Kamis)</option>
+                    <option value="3">Sesi 3 (Sabtu)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="inputLeaveReason" class="field-label">
+                  <span>Alasan Singkat <span class="req-star">*</span></span>
+                </label>
+                <textarea
+                  id="inputLeaveReason"
+                  name="reason"
+                  required
+                  placeholder="Contoh: Demam sejak semalam / Ada ujian sekolah / Acara keluarga di luar kota"
+                  class="field-textarea"
+                ></textarea>
+              </div>
+
+              <button type="submit" id="btnSubmitLeave" class="btn-submit-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="22" y1="2" x2="11" y2="13"/>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                </svg>
+                Kirim Pengajuan Izin ke Pelatih
+              </button>
+            </form>
+          </div>
         </div>
       </div>
 
@@ -224,7 +255,7 @@
       </div>
     </section>
 
-    <!-- Success Screen -->
+    <!-- Success Screen (After Leave Request Submit) -->
     <section id="successSection" class="success-panel is-hidden" aria-live="polite">
       <div class="success-icon-circle">
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -267,15 +298,15 @@
         <button type="button" id="btnSendLeaveWa" class="btn-wa-help" style="width: auto; padding: 12px 20px;">
           Kabari Admin via WhatsApp
         </button>
-        <button type="button" id="btnSubmitAnotherLeave" class="btn-secondary">
-          Ajukan Izin Lain
+        <button type="button" id="btnBackToPortalFromSuccess" class="btn-secondary">
+          Kembali ke Portal Siswa
         </button>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    &copy; <span id="footerYear">2026</span> <strong>Badung United Football Academy</strong> • Portal Pengajuan Izin Terintegrasi
+    &copy; <span id="footerYear">2026</span> <strong>Badung United Football Academy</strong> • Portal Siswa Terintegrasi
   </footer>
 
   <div id="toastBar" class="toast-bar" role="status" aria-live="polite"></div>

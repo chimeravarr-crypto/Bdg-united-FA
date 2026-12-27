@@ -191,7 +191,7 @@
             <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Formulir Pendaftaran Siswa Baru &rarr;
           </a>
           <a href="izin.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-semibold text-xs transition">
-            <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Ajukan Izin Latihan (Kode Member) &rarr;
+            <i data-lucide="trophy" class="w-3.5 h-3.5"></i> Portal Siswa (Jadwal Turnamen &amp; Izin) &rarr;
           </a>
         </div>
       </div>
@@ -243,6 +243,9 @@
         <button data-tab="izin" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
           <i data-lucide="clipboard-check" class="w-4 h-4"></i> Pengajuan Izin
           <span id="navIzinBadge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-extrabold leading-none">0</span>
+        </button>
+        <button data-tab="turnamen" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="trophy" class="w-4 h-4"></i> Turnamen &amp; Sparing
         </button>
         <button data-tab="performa" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
           <i data-lucide="activity" class="w-4 h-4"></i> Input Performa Pelatih
@@ -365,6 +368,19 @@
                 <span id="berandaIzinBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold shrink-0">0 Baru</span>
               </div>
               <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Lihat izin/sakit siswa dari Kode Member &amp; langsung catat otomatis ke Absensi.</p>
+            </div>
+          </button>
+
+          <button type="button" data-go-tab="turnamen" class="beranda-card text-left bg-white hover:bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 shadow-sm flex items-start gap-4 transition relative">
+            <div class="w-14 h-14 rounded-2xl bg-amber-500 text-emerald-950 flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="trophy" class="w-7 h-7"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <div data-beranda-base-title="Turnamen & Sparing" class="text-base sm:text-lg font-extrabold text-slate-900">Turnamen &amp; Sparing</div>
+                <span id="berandaTurnamenBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold shrink-0">0 Jadwal</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Atur jadwal turnamen/sparing per KU &amp; pilih pemain skuad agar siswa bisa melihatnya.</p>
             </div>
           </button>
 
@@ -862,11 +878,56 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-slate-900">Daftar Siswa Akademi</h2>
-            <p class="text-xs text-slate-500">Tambah, ubah, atau hapus siswa yang mengikuti program latihan 1 semester</p>
+            <p class="text-xs text-slate-500">Filter siswa per Kelompok Usia (KU-4 s/d KU-21), cari nama/kode member, atau cetak Kartu Member.</p>
           </div>
-          <button id="btnAddStudent" data-admin-only="1" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
-            <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Siswa
-          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="siswaCountBadge" class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">0 Siswa</span>
+            <button id="btnAddStudent" data-admin-only="1" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Siswa
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Bar KU, Posisi & Pencarian -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div>
+            <label for="siswaFilterKu" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Kelompok Usia (KU)</label>
+            <select id="siswaFilterKu" class="w-full text-xs sm:text-sm font-semibold border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="ALL">Semua Kelompok Usia (KU)</option>
+              <option value="KU-4">KU-4</option>
+              <option value="KU-5">KU-5</option>
+              <option value="KU-6">KU-6</option>
+              <option value="KU-7">KU-7</option>
+              <option value="KU-8">KU-8</option>
+              <option value="KU-9">KU-9</option>
+              <option value="KU-10">KU-10</option>
+              <option value="KU-11">KU-11</option>
+              <option value="KU-12">KU-12</option>
+              <option value="KU-13">KU-13</option>
+              <option value="KU-14">KU-14</option>
+              <option value="KU-15">KU-15</option>
+              <option value="KU-16">KU-16</option>
+              <option value="KU-17">KU-17</option>
+              <option value="KU-18">KU-18</option>
+              <option value="KU-19">KU-19</option>
+              <option value="KU-20">KU-20</option>
+              <option value="KU-21">KU-21</option>
+            </select>
+          </div>
+          <div>
+            <label for="siswaFilterPos" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Posisi</label>
+            <select id="siswaFilterPos" class="w-full text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="ALL">Semua Posisi</option>
+              <option value="Penjaga Gawang (Kiper)">Kiper</option>
+              <option value="Bek (Defender)">Bek</option>
+              <option value="Gelandang (Midfielder)">Gelandang</option>
+              <option value="Penyerang (Striker)">Penyerang</option>
+            </select>
+          </div>
+          <div>
+            <label for="siswaSearchInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Cari Nama / Kode Member</label>
+            <input id="siswaSearchInput" type="search" placeholder="Ketik nama atau BUFA-..." class="w-full text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
         </div>
 
         <div id="studentManageList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
@@ -1038,7 +1099,173 @@
         <div id="izinRequestList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
       </div>
     </section>
+
+    <!-- TAB 9: TURNAMEN & SPARING (AKSES PELATIH, KEPALA SEKOLAH & ADMIN) -->
+    <section id="view-turnamen" class="tab-view hidden space-y-4">
+      <!-- Header & Share Portal Siswa -->
+      <div class="bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3 border border-amber-400/30">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Jadwal Pertandingan &amp; Pemilihan Skuad per KU</div>
+            <h2 class="text-base sm:text-lg font-extrabold text-white mt-0.5">Turnamen &amp; Sparing Badung United</h2>
+            <p class="text-xs text-emerald-100 mt-0.5">Buat jadwal per KU dan centang siswa yang main. Jadwal &amp; daftar pemain terpilih langsung tampil di <strong>Portal Siswa</strong> sesuai KU masing-masing.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="btnAddTournament" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition shadow-sm">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Buat Jadwal Baru
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-emerald-950/60 border border-emerald-600/40 rounded-xl p-2.5">
+          <input id="trnPortalPublicUrl" type="text" readonly class="flex-1 bg-transparent text-xs sm:text-sm font-mono text-amber-200 focus:outline-none px-1.5 truncate" value="izin.html?tab=jadwal" />
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button" id="btnCopyTrnPortalUrl" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Link Portal
+            </button>
+            <a id="btnOpenTrnPortalPage" href="izin.html?tab=jadwal" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Buka Portal Siswa
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Daftar Turnamen / Sparing -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Daftar Jadwal Turnamen &amp; Sparing</h3>
+            <p class="text-xs text-slate-500">Filter jadwal menurut Kelompok Usia (KU) atau jenis pertandingan.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="trnFilterType" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+              <option value="ALL">Semua Jenis</option>
+              <option value="Turnamen">Turnamen Saja</option>
+              <option value="Sparing">Sparing Saja</option>
+            </select>
+            <select id="trnFilterKu" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+              <option value="ALL">Semua KU</option>
+              <option value="KU-6">KU-6</option>
+              <option value="KU-7">KU-7</option>
+              <option value="KU-8">KU-8</option>
+              <option value="KU-9">KU-9</option>
+              <option value="KU-10">KU-10</option>
+              <option value="KU-11">KU-11</option>
+              <option value="KU-12">KU-12</option>
+              <option value="KU-13">KU-13</option>
+              <option value="KU-14">KU-14</option>
+              <option value="KU-15">KU-15</option>
+              <option value="KU-16">KU-16</option>
+              <option value="KU-17">KU-17</option>
+              <option value="KU-18">KU-18</option>
+              <option value="KU-19">KU-19</option>
+              <option value="KU-20">KU-20</option>
+            </select>
+            <span id="trnCountBadge" class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">0 Jadwal</span>
+          </div>
+        </div>
+
+        <div id="tournamentList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
   </main>
+
+  <!-- Modal: Buat / Edit Jadwal Turnamen & Sparing + Pilih Skuad -->
+  <div id="tournamentModal" class="fixed inset-0 bg-slate-900/60 z-[65] hidden items-center justify-center p-3 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0 bg-white">
+        <div>
+          <h3 id="tournamentModalTitle" class="text-base font-bold text-slate-900">Buat Jadwal Turnamen / Sparing</h3>
+          <p class="text-[11px] text-slate-500">Pilih KU terlebih dahulu — daftar pemain otomatis tersaring sesuai KU tersebut.</p>
+        </div>
+        <button type="button" id="btnCloseTournamentModal" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="tournamentForm" class="flex flex-col flex-1 min-h-0">
+        <input type="hidden" id="editTournamentId" />
+        <div class="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5 overscroll-contain">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="inputTrnType" class="block text-xs font-semibold text-slate-600 mb-1">Jenis Acara</label>
+              <select id="inputTrnType" class="w-full text-sm font-semibold border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="Turnamen">Turnamen</option>
+                <option value="Sparing">Sparing / Uji Coba</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="inputTrnTitle" class="block text-xs font-semibold text-slate-600 mb-1">Nama Turnamen / Sparing</label>
+              <input id="inputTrnTitle" type="text" required placeholder="Contoh: Badung Cup 2026 / Sparing vs SSB Kuta" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="inputTrnKu" class="block text-xs font-semibold text-slate-600 mb-1">Kelompok Usia (KU)</label>
+              <select id="inputTrnKu" class="w-full text-sm font-bold text-emerald-900 border border-emerald-400 rounded-lg px-3 py-2 bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="KU-6">KU-6</option>
+                <option value="KU-7">KU-7</option>
+                <option value="KU-8">KU-8</option>
+                <option value="KU-9">KU-9</option>
+                <option value="KU-10" selected>KU-10</option>
+                <option value="KU-11">KU-11</option>
+                <option value="KU-12">KU-12</option>
+                <option value="KU-13">KU-13</option>
+                <option value="KU-14">KU-14</option>
+                <option value="KU-15">KU-15</option>
+                <option value="KU-16">KU-16</option>
+                <option value="KU-17">KU-17</option>
+                <option value="KU-18">KU-18</option>
+                <option value="KU-19">KU-19</option>
+                <option value="KU-20">KU-20</option>
+                <option value="ALL">Semua KU (Gabungan)</option>
+              </select>
+            </div>
+            <div>
+              <label for="inputTrnDate" class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
+              <input id="inputTrnDate" type="date" required class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label for="inputTrnTime" class="block text-xs font-semibold text-slate-600 mb-1">Jam Kumpul / Kick-off</label>
+              <input id="inputTrnTime" type="text" placeholder="Contoh: 07:30 WITA" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inputTrnLocation" class="block text-xs font-semibold text-slate-600 mb-1">Lokasi / Lapangan</label>
+              <input id="inputTrnLocation" type="text" required placeholder="Contoh: Lapangan Umum Mengwi, Badung" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label for="inputTrnNotes" class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Jersey / Perlengkapan)</label>
+              <input id="inputTrnNotes" type="text" placeholder="Contoh: Jersey hijau-emas, bawa sepatu & air minum" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <!-- Pemilih Skuad Otomatis per KU -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-slate-900">Pilih Pemain Skuad (<span id="trnSquadSelectedCount" class="text-emerald-700">0 dipilih</span>)</div>
+                <div class="text-[11px] text-slate-500">Centang siswa yang masuk daftar main untuk acara ini.</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="btnTrnSelectAllSquad" class="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[11px] font-bold transition">Pilih Semua</button>
+                <button type="button" id="btnTrnClearSquad" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-bold transition">Kosongkan</button>
+              </div>
+            </div>
+            <div id="trnSquadPickerList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-0.5"></div>
+          </div>
+        </div>
+
+        <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 shrink-0 flex justify-end gap-2">
+          <button type="button" id="btnCancelTournamentModal" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs sm:text-sm font-bold text-white shadow-sm">Simpan Jadwal &amp; Skuad</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Modal: Perbesar Foto Close-Up Pendaftar -->
   <div id="regPhotoZoomModal" class="fixed inset-0 bg-slate-900/75 z-[70] hidden items-center justify-center p-4 no-print">
@@ -1583,6 +1810,7 @@
         handledRegistrationIds: [],
         leaveRequests: [],
         handledLeaveIds: [],
+        tournaments: [],
         attendance,
         attendanceMeta: {},
         sessionTopics,
@@ -1620,6 +1848,7 @@
             if (!Array.isArray(parsed.handledRegistrationIds)) parsed.handledRegistrationIds = [];
             if (!Array.isArray(parsed.leaveRequests)) parsed.leaveRequests = [];
             if (!Array.isArray(parsed.handledLeaveIds)) parsed.handledLeaveIds = [];
+            if (!Array.isArray(parsed.tournaments)) parsed.tournaments = [];
             if (!parsed.attendanceMeta) parsed.attendanceMeta = {};
             if (!parsed.settings.sppAmount) parsed.settings.sppAmount = 150000;
             if (!parsed.settings.adminWaPhone || !String(parsed.settings.adminWaPhone).trim()) parsed.settings.adminWaPhone = '62895386867457';
@@ -1690,6 +1919,7 @@
       if (!Array.isArray(obj.handledRegistrationIds)) obj.handledRegistrationIds = [];
       if (!Array.isArray(obj.leaveRequests)) obj.leaveRequests = [];
       if (!Array.isArray(obj.handledLeaveIds)) obj.handledLeaveIds = [];
+      if (!Array.isArray(obj.tournaments)) obj.tournaments = [];
       if (!obj.attendanceMeta) obj.attendanceMeta = {};
       if (!obj.settings.sppAmount) obj.settings.sppAmount = 150000;
       if (!obj.settings.adminWaPhone || !String(obj.settings.adminWaPhone).trim()) obj.settings.adminWaPhone = DEFAULT_ADMIN_WA;
@@ -1755,6 +1985,17 @@
         if (absensiIzinText && izinPendingCount > 0) {
           absensiIzinText.textContent = `Ada ${izinPendingCount} pengajuan izin/sakit siswa menunggu dicatat ke Absensi.`;
         }
+      }
+
+      // Badge jumlah jadwal turnamen/sparing aktif
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const upcomingCount = Array.isArray(state.tournaments)
+        ? state.tournaments.filter(t => t && (!t.date || t.date >= todayStr)).length
+        : 0;
+      const berandaTrn = document.getElementById('berandaTurnamenBadge');
+      if (berandaTrn) {
+        berandaTrn.textContent = `${upcomingCount} Jadwal`;
+        berandaTrn.classList.toggle('hidden', upcomingCount === 0);
       }
     }
 
@@ -2237,6 +2478,7 @@
       if (tab === 'beranda') renderBerandaView();
       else if (tab === 'absensi') renderAbsensiView();
       else if (tab === 'izin') renderIzinView();
+      else if (tab === 'turnamen') renderTurnamenView();
       else if (tab === 'performa') renderPerformaView();
       else if (tab === 'rapor') renderRaporView();
       else if (tab === 'rekap') renderRekapView();
@@ -3867,9 +4109,35 @@
     /* ---------------- TAB 5: DATA SISWA ---------------- */
     function renderSiswaView() {
       const container = document.getElementById('studentManageList');
-      const activeStudents = state.students.filter(st => !st.lulus);
-      if (activeStudents.length === 0) {
+      const kuFilter = document.getElementById('siswaFilterKu')?.value || 'ALL';
+      const posFilter = document.getElementById('siswaFilterPos')?.value || 'ALL';
+      const searchQ = (document.getElementById('siswaSearchInput')?.value || '').trim().toLowerCase();
+
+      const allActive = state.students.filter(st => !st.lulus);
+      const activeStudents = allActive.filter(st => {
+        if (kuFilter !== 'ALL' && getStudentKu(st) !== kuFilter) return false;
+        if (posFilter !== 'ALL' && st.posisi !== posFilter) return false;
+        if (searchQ) {
+          const hay = `${st.nama || ''} ${st.memberNo || ''} ${getStudentKu(st)} ${st.posisi || ''}`.toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        return true;
+      });
+
+      const countBadge = document.getElementById('siswaCountBadge');
+      if (countBadge) {
+        countBadge.textContent = kuFilter === 'ALL' && posFilter === 'ALL' && !searchQ
+          ? `${allActive.length} Siswa`
+          : `${activeStudents.length} dari ${allActive.length} Siswa`;
+      }
+
+      if (allActive.length === 0) {
         container.innerHTML = `<div class="col-span-full py-8 text-center text-sm text-slate-500">Belum ada siswa aktif. Klik "Tambah Siswa" untuk memulai atau cek tab Alumni.</div>`;
+        return;
+      }
+
+      if (activeStudents.length === 0) {
+        container.innerHTML = `<div class="col-span-full py-8 text-center text-sm text-slate-500">Tidak ada siswa yang cocok dengan filter <strong>${kuFilter === 'ALL' ? 'Semua KU' : kuFilter}</strong>${posFilter !== 'ALL' ? ' • ' + posFilter : ''}${searchQ ? ' • "' + escapeHtmlSafe(searchQ) + '"' : ''}.</div>`;
         return;
       }
 
@@ -3881,13 +4149,13 @@
             <div class="flex items-start justify-between gap-2">
               <div class="flex items-center gap-3 min-w-0">
                 ${st.foto
-                  ? `<img src="${st.foto}" alt="${st.nama}" class="w-10 h-10 rounded-full object-cover border border-emerald-300 shrink-0" />`
+                  ? `<img src="${st.foto}" alt="${st.nama}" class="w-10 h-10 rounded-full object-cover object-top border border-emerald-300 shrink-0" />`
                   : `<div class="w-10 h-10 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">#${st.no}</div>`
                 }
                 <div class="min-w-0">
                   <div class="font-bold text-sm text-slate-900 truncate">${st.nama}</div>
-                  <div class="text-xs text-slate-500">${getStudentKu(st)} • ${st.posisi}</div>
-                  <div class="text-[11px] text-emerald-700 font-medium">Tgl Lahir: ${formatDobId(st.tglLahir)}</div>
+                  <div class="text-xs text-slate-500"><strong class="text-emerald-800">${getStudentKu(st)}</strong> • ${st.posisi}</div>
+                  <div class="text-[11px] text-slate-500 font-medium">ID: <span class="font-mono font-bold text-slate-700">${st.memberNo || '-'}</span> • ${formatDobId(st.tglLahir)}</div>
                 </div>
               </div>
             </div>
@@ -4633,6 +4901,249 @@
       renderIzinView();
       if (window.lucide) lucide.createIcons();
       showToast(`Pengajuan izin ${displayName} dihapus.`);
+    }
+
+    /* ---------------- TAB 9: TURNAMEN & SPARING (PELATIH & ADMIN) ---------------- */
+    let draftSquadSet = new Set();
+
+    function getPortalJadwalUrl() {
+      try {
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+          return new URL('izin.html?tab=jadwal', window.location.href).href;
+        }
+      } catch (e) {}
+      return 'https://chimeravarr-crypto.github.io/Bdg-united-FA/izin.html?tab=jadwal';
+    }
+
+    function updateDraftSquadCounter() {
+      const el = document.getElementById('trnSquadSelectedCount');
+      if (el) el.textContent = `${draftSquadSet.size} dipilih`;
+    }
+
+    function renderTournamentSquadPicker(targetKu) {
+      const listEl = document.getElementById('trnSquadPickerList');
+      if (!listEl) return;
+      const candidates = state.students.filter(st => !st.lulus && (targetKu === 'ALL' || getStudentKu(st) === targetKu));
+      if (candidates.length === 0) {
+        listEl.innerHTML = `<div class="col-span-full py-5 text-center text-xs text-slate-500">Belum ada siswa aktif pada <strong>${escapeHtmlSafe(targetKu)}</strong>.</div>`;
+        updateDraftSquadCounter();
+        return;
+      }
+
+      listEl.innerHTML = candidates.map(st => {
+        const checked = draftSquadSet.has(st.id);
+        const att = getStudentAttendanceSummary(st.id);
+        return `
+          <label class="flex items-center gap-2.5 p-2 rounded-xl border ${checked ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white hover:bg-slate-50'} cursor-pointer transition select-none">
+            <input type="checkbox" data-squad-check="${escapeHtmlSafe(st.id)}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-emerald-700 rounded shrink-0" />
+            ${st.foto
+              ? `<img src="${st.foto}" alt="${escapeHtmlSafe(st.nama)}" class="w-8 h-8 rounded-full object-cover object-top border border-emerald-200 shrink-0" />`
+              : `<div class="w-8 h-8 rounded-full bg-emerald-700 text-amber-200 text-[11px] font-bold flex items-center justify-center shrink-0">#${escapeHtmlSafe(st.no)}</div>`
+            }
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtmlSafe(st.nama)}</div>
+              <div class="text-[10px] text-slate-500 truncate">${escapeHtmlSafe(getStudentKu(st))} • #${escapeHtmlSafe(st.no)} • ${escapeHtmlSafe(st.posisi)} • Hadir ${att.pct}%</div>
+            </div>
+          </label>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('input[data-squad-check]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const sid = chk.dataset.squadCheck;
+          if (chk.checked) draftSquadSet.add(sid);
+          else draftSquadSet.delete(sid);
+          const lbl = chk.closest('label');
+          if (lbl) {
+            lbl.className = `flex items-center gap-2.5 p-2 rounded-xl border ${chk.checked ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white hover:bg-slate-50'} cursor-pointer transition select-none`;
+          }
+          updateDraftSquadCounter();
+        });
+      });
+
+      updateDraftSquadCounter();
+    }
+
+    function openTournamentModal(trnId = null) {
+      const modal = document.getElementById('tournamentModal');
+      const titleEl = document.getElementById('tournamentModalTitle');
+      if (trnId) {
+        const trn = (state.tournaments || []).find(t => t.id === trnId);
+        if (!trn) return;
+        titleEl.textContent = 'Edit Jadwal & Skuad';
+        document.getElementById('editTournamentId').value = trn.id;
+        document.getElementById('inputTrnType').value = trn.type || 'Turnamen';
+        document.getElementById('inputTrnTitle').value = trn.title || '';
+        document.getElementById('inputTrnKu').value = trn.ku || 'KU-10';
+        document.getElementById('inputTrnDate').value = trn.date || '';
+        document.getElementById('inputTrnTime').value = trn.time || '';
+        document.getElementById('inputTrnLocation').value = trn.location || '';
+        document.getElementById('inputTrnNotes').value = trn.notes || '';
+        draftSquadSet = new Set(Array.isArray(trn.squadIds) ? trn.squadIds : []);
+      } else {
+        titleEl.textContent = 'Buat Jadwal Turnamen / Sparing';
+        document.getElementById('editTournamentId').value = '';
+        document.getElementById('inputTrnType').value = 'Turnamen';
+        document.getElementById('inputTrnTitle').value = '';
+        const filterKuVal = document.getElementById('trnFilterKu')?.value;
+        document.getElementById('inputTrnKu').value = (filterKuVal && filterKuVal !== 'ALL') ? filterKuVal : 'KU-10';
+        document.getElementById('inputTrnDate').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('inputTrnTime').value = '07:30 WITA';
+        document.getElementById('inputTrnLocation').value = '';
+        document.getElementById('inputTrnNotes').value = 'Jersey hijau-emas, kumpul 30 menit sebelum kick-off';
+        draftSquadSet = new Set();
+      }
+      renderTournamentSquadPicker(document.getElementById('inputTrnKu').value);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeTournamentModal() {
+      const modal = document.getElementById('tournamentModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function shareTournamentToWa(trn) {
+      if (!trn) return;
+      const squadStudents = (Array.isArray(trn.squadIds) ? trn.squadIds : [])
+        .map(id => state.students.find(s => s.id === id))
+        .filter(Boolean);
+      const squadText = squadStudents.length > 0
+        ? squadStudents.map((s, i) => `${i + 1}. ${s.nama} (#${s.no} • ${s.posisi})`).join('\n')
+        : '(Skuad akan segera diumumkan pelatih)';
+      const portalUrl = getPortalJadwalUrl();
+      const kuLabel = trn.ku === 'ALL' ? 'Semua KU' : trn.ku;
+      const msg = `*INFO ${(trn.type || 'TURNAMEN').toUpperCase()} — ${state.settings.academyName.toUpperCase()}*\n\n🏆 *${trn.title}*\n• Kelompok Usia: *${kuLabel}*\n• Tanggal: *${formatDobId(trn.date)}*${trn.time ? ' • Jam: *' + trn.time + '*' : ''}\n• Lokasi: ${trn.location || '-'}${trn.notes ? '\n• Catatan: ' + trn.notes : ''}\n\n*Daftar Skuad Terpilih (${squadStudents.length} Pemain):*\n${squadText}\n\nCek jadwal & status skuad langsung di Portal Siswa:\n${portalUrl}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    async function deleteTournament(trnId) {
+      const idx = (state.tournaments || []).findIndex(t => t.id === trnId);
+      if (idx === -1) return;
+      const trn = state.tournaments[idx];
+      const ok = await openAppConfirm(
+        'Hapus Jadwal Pertandingan?',
+        `Jadwal "${trn.title}" (${trn.ku === 'ALL' ? 'Semua KU' : trn.ku}) beserta daftar skuadnya akan dihapus.`,
+        'Ya, Hapus'
+      );
+      if (!ok) return;
+      state.tournaments.splice(idx, 1);
+      recordActivity(`Hapus jadwal ${trn.type}: ${trn.title}`);
+      saveState();
+      updatePendingRegBadges();
+      renderTurnamenView();
+      if (window.lucide) lucide.createIcons();
+      showToast(`Jadwal ${trn.title} dihapus.`);
+    }
+
+    function renderTurnamenView() {
+      if (!Array.isArray(state.tournaments)) state.tournaments = [];
+      updatePendingRegBadges();
+
+      const portalUrl = getPortalJadwalUrl();
+      const urlInp = document.getElementById('trnPortalPublicUrl');
+      const openBtn = document.getElementById('btnOpenTrnPortalPage');
+      if (urlInp) urlInp.value = portalUrl;
+      if (openBtn) openBtn.href = portalUrl;
+
+      const typeFilter = document.getElementById('trnFilterType')?.value || 'ALL';
+      const kuFilter = document.getElementById('trnFilterKu')?.value || 'ALL';
+
+      const sorted = [...state.tournaments].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      const filtered = sorted.filter(t => {
+        if (!t) return false;
+        if (typeFilter !== 'ALL' && t.type !== typeFilter) return false;
+        if (kuFilter !== 'ALL' && t.ku !== kuFilter && t.ku !== 'ALL') return false;
+        return true;
+      });
+
+      const badge = document.getElementById('trnCountBadge');
+      if (badge) badge.textContent = `${filtered.length} Jadwal`;
+
+      const listEl = document.getElementById('tournamentList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="col-span-full py-10 px-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 mx-auto flex items-center justify-center">
+              <i data-lucide="trophy" class="w-6 h-6"></i>
+            </div>
+            <div class="text-sm font-bold text-slate-800">Belum ada jadwal turnamen atau sparing</div>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">Klik tombol <strong>Buat Jadwal Baru</strong> di atas untuk menambahkan jadwal per KU sekaligus memilih pemain yang main.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      listEl.innerHTML = filtered.map(trn => {
+        const isSparing = trn.type === 'Sparing';
+        const isPast = trn.date && trn.date < todayStr;
+        const kuLabel = trn.ku === 'ALL' ? 'Semua KU' : trn.ku;
+        const squadPlayers = (Array.isArray(trn.squadIds) ? trn.squadIds : [])
+          .map(id => state.students.find(s => s.id === id))
+          .filter(Boolean);
+
+        return `
+          <div class="border ${isPast ? 'border-slate-200 bg-slate-50/70' : 'border-emerald-200 bg-white'} rounded-2xl p-4 flex flex-col justify-between gap-3.5 shadow-sm">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${isSparing ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-300'}">${escapeHtmlSafe(trn.type || 'Turnamen')}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-700 text-white">${escapeHtmlSafe(kuLabel)}</span>
+                  ${isPast ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">Selesai</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Akan Datang</span>'}
+                </div>
+                <span class="text-xs font-extrabold text-emerald-800">${squadPlayers.length} Pemain</span>
+              </div>
+
+              <div class="font-extrabold text-base text-slate-900 leading-snug">${escapeHtmlSafe(trn.title)}</div>
+
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs space-y-1 text-slate-700">
+                <div class="flex items-center gap-1.5"><i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-700 shrink-0"></i><strong>${formatDobId(trn.date)}</strong>${trn.time ? ' • ' + escapeHtmlSafe(trn.time) : ''}</div>
+                <div class="flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i><span>${escapeHtmlSafe(trn.location || '-')}</span></div>
+                ${trn.notes ? `<div class="flex items-start gap-1.5 text-[11px] text-slate-600"><i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i><span>${escapeHtmlSafe(trn.notes)}</span></div>` : ''}
+              </div>
+
+              <div class="space-y-1.5 pt-1">
+                <div class="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Skuad Pemain Terpilih:</div>
+                ${squadPlayers.length > 0 ? `
+                  <div class="flex flex-wrap gap-1.5">
+                    ${squadPlayers.map(st => `
+                      <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-950">
+                        <strong class="text-amber-700">#${escapeHtmlSafe(st.no)}</strong> ${escapeHtmlSafe(st.nama)}
+                      </span>
+                    `).join('')}
+                  </div>
+                ` : `<div class="text-xs italic text-slate-400">Belum ada pemain dipilih. Klik "Edit Skuad" untuk mencentang pemain.</div>`}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <button type="button" data-share-trn="${escapeHtmlSafe(trn.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Bagikan WA
+              </button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-edit-trn="${escapeHtmlSafe(trn.id)}" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">Edit Skuad</button>
+                <button type="button" data-delete-trn="${escapeHtmlSafe(trn.id)}" class="px-2.5 py-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold transition">Hapus</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('button[data-share-trn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const trn = state.tournaments.find(t => t.id === btn.dataset.shareTrn);
+          if (trn) shareTournamentToWa(trn);
+        });
+      });
+      listEl.querySelectorAll('button[data-edit-trn]').forEach(btn => {
+        btn.addEventListener('click', () => openTournamentModal(btn.dataset.editTrn));
+      });
+      listEl.querySelectorAll('button[data-delete-trn]').forEach(btn => {
+        btn.addEventListener('click', () => deleteTournament(btn.dataset.deleteTrn));
+      });
     }
 
     let pendingStudentPhoto = '';
@@ -5973,6 +6484,119 @@
 
     document.getElementById('btnGoIzinFromAbsensi').addEventListener('click', () => {
       switchTab('izin');
+    });
+
+    // Event Listeners Filter Data Siswa (KU, Posisi & Pencarian)
+    ['siswaFilterKu', 'siswaFilterPos'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', () => {
+        renderSiswaView();
+        if (window.lucide) lucide.createIcons();
+      });
+    });
+    const siswaSearchEl = document.getElementById('siswaSearchInput');
+    if (siswaSearchEl) {
+      siswaSearchEl.addEventListener('input', () => {
+        renderSiswaView();
+        if (window.lucide) lucide.createIcons();
+      });
+    }
+
+    // Event Listeners Turnamen & Sparing (Pelatih & Admin)
+    document.getElementById('btnAddTournament').addEventListener('click', () => openTournamentModal(null));
+    document.getElementById('btnCloseTournamentModal').addEventListener('click', closeTournamentModal);
+    document.getElementById('btnCancelTournamentModal').addEventListener('click', closeTournamentModal);
+
+    document.getElementById('inputTrnKu').addEventListener('change', e => {
+      const targetKu = e.target.value;
+      // Pertahankan hanya pemain yang cocok dengan KU baru (kecuali ALL)
+      if (targetKu !== 'ALL') {
+        const validIds = new Set(state.students.filter(s => !s.lulus && getStudentKu(s) === targetKu).map(s => s.id));
+        draftSquadSet = new Set([...draftSquadSet].filter(id => validIds.has(id)));
+      }
+      renderTournamentSquadPicker(targetKu);
+    });
+
+    document.getElementById('btnTrnSelectAllSquad').addEventListener('click', () => {
+      const targetKu = document.getElementById('inputTrnKu').value;
+      state.students
+        .filter(st => !st.lulus && (targetKu === 'ALL' || getStudentKu(st) === targetKu))
+        .forEach(st => draftSquadSet.add(st.id));
+      renderTournamentSquadPicker(targetKu);
+    });
+
+    document.getElementById('btnTrnClearSquad').addEventListener('click', () => {
+      draftSquadSet.clear();
+      renderTournamentSquadPicker(document.getElementById('inputTrnKu').value);
+    });
+
+    document.getElementById('tournamentForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!Array.isArray(state.tournaments)) state.tournaments = [];
+      const editId = document.getElementById('editTournamentId').value.trim();
+      const type = document.getElementById('inputTrnType').value || 'Turnamen';
+      const title = document.getElementById('inputTrnTitle').value.trim();
+      const ku = document.getElementById('inputTrnKu').value || 'KU-10';
+      const date = document.getElementById('inputTrnDate').value;
+      const time = document.getElementById('inputTrnTime').value.trim();
+      const location = document.getElementById('inputTrnLocation').value.trim();
+      const notes = document.getElementById('inputTrnNotes').value.trim();
+      if (!title || !date || !location) return;
+
+      const squadIds = [...draftSquadSet];
+      const user = getCurrentUser();
+      const author = user ? user.nama : (state.settings.defaultCoach || 'Pelatih');
+
+      if (editId) {
+        const idx = state.tournaments.findIndex(t => t.id === editId);
+        if (idx !== -1) {
+          state.tournaments[idx] = {
+            ...state.tournaments[idx],
+            type, title, ku, date, time, location, notes, squadIds,
+            updatedBy: author,
+            updatedAt: new Date().toISOString()
+          };
+        }
+        recordActivity(`Edit ${type}: ${title} (${ku} • ${squadIds.length} pemain)`);
+        showToast(`Jadwal & skuad "${title}" diperbarui!`);
+      } else {
+        state.tournaments.push({
+          id: 'trn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          type, title, ku, date, time, location, notes, squadIds,
+          createdBy: author,
+          createdAt: new Date().toISOString()
+        });
+        recordActivity(`Buat ${type}: ${title} (${ku} • ${squadIds.length} pemain)`);
+        showToast(`Jadwal "${title}" tersimpan & langsung tampil di Portal Siswa!`);
+      }
+
+      saveState();
+      updatePendingRegBadges();
+      closeTournamentModal();
+      renderTurnamenView();
+      if (window.lucide) lucide.createIcons();
+    });
+
+    ['trnFilterType', 'trnFilterKu'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        renderTurnamenView();
+        if (window.lucide) lucide.createIcons();
+      });
+    });
+
+    document.getElementById('btnCopyTrnPortalUrl').addEventListener('click', () => {
+      const portalUrl = getPortalJadwalUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(portalUrl).then(() => showToast('Link Portal Siswa (Jadwal & Izin) disalin!')).catch(() => {
+          const inp = document.getElementById('trnPortalPublicUrl');
+          if (inp) { inp.select(); document.execCommand('copy'); }
+          showToast('Link Portal Siswa disalin!');
+        });
+      } else {
+        const inp = document.getElementById('trnPortalPublicUrl');
+        if (inp) { inp.select(); document.execCommand('copy'); }
+        showToast('Link Portal Siswa disalin!');
+      }
     });
 
     document.getElementById('btnExportJson').addEventListener('click', () => {

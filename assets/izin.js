@@ -1,12 +1,15 @@
 /* ==========================================================================
-   Badung United Football Academy — Formulir Pengajuan Izin Latihan
-   Verifikasi Kode Member (BUFA-XXXXXX) + Tanggal Lahir -> Terhubung ke Pelatih
+   Badung United Football Academy — Portal Siswa (Satu Pintu)
+   Verifikasi Kode Member (BUFA-XXXXXX) + Tanggal Lahir (+ Ingat di HP Ini)
+   -> Tab 1: Jadwal Turnamen & Sparing + Daftar Skuad Terpilih per KU
+   -> Tab 2: Ajukan Izin Latihan (otomatis terhubung ke Absensi Pelatih)
    ========================================================================== */
 
 const LEAVE_CONFIG = {
   ACADEMY_NAME: 'Badung United Football Academy',
   SYNC_URL: 'https://script.google.com/macros/s/AKfycbx4o4Xtf_55s9CG3OjEFPxfmwVfwWbXXTtHmDDpqks-TzCVTldsJZtddhgNorfERd_IhA/exec',
-  ADMIN_WA_FALLBACK: '62895386867457'
+  ADMIN_WA_FALLBACK: '62895386867457',
+  REMEMBER_KEY: 'bufa_portal_member_v1'
 };
 
 let activeAdminWa = LEAVE_CONFIG.ADMIN_WA_FALLBACK;
@@ -14,9 +17,20 @@ let cachedCloudState = null;
 let verifiedStudent = null;
 let sessionDays = ['Selasa', 'Kamis', 'Sabtu'];
 let lastSubmittedLeave = null;
+let activePortalTab = 'jadwal'; // 'jadwal' | 'izin'
+let showAllKuTournaments = false;
 let toastTimer = null;
 
 /* ---------------- Helpers ---------------- */
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function normalizeWaNumber(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
   if (!digits) return '';
@@ -131,7 +145,7 @@ function openAdminWhatsApp(customMessage) {
     showToast('Nomor WhatsApp Admin belum tersedia.');
     return;
   }
-  const msg = customMessage || `Halo Admin ${LEAVE_CONFIG.ACADEMY_NAME}, saya butuh bantuan terkait pengajuan izin latihan / Kode Member.`;
+  const msg = customMessage || `Halo Admin ${LEAVE_CONFIG.ACADEMY_NAME}, saya butuh bantuan terkait Portal Siswa / Kode Member / Jadwal Turnamen.`;
   window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
 }
 
@@ -139,7 +153,7 @@ function populateSessionOptions() {
   const sel = document.getElementById('inputLeaveSession');
   if (!sel) return;
   sel.innerHTML = sessionDays.map((day, idx) =>
-    `<option value="${idx + 1}">Sesi ${idx + 1} (${day})</option>`
+    `<option value="${idx + 1}">Sesi ${idx + 1} (${escapeHtml(day)})</option>`
   ).join('');
   autoMatchSessionByDate(document.getElementById('inputLeaveDate').value);
 }
@@ -153,6 +167,29 @@ function autoMatchSessionByDate(dateStr) {
   if (idx !== -1) {
     sel.value = String(idx + 1);
   }
+}
+
+/* ---------------- Remember Me di HP (1x Masuk) ---------------- */
+function saveRememberedMember(memberNo, dob) {
+  try {
+    localStorage.setItem(LEAVE_CONFIG.REMEMBER_KEY, JSON.stringify({ memberNo, dob }));
+  } catch (e) {}
+}
+
+function loadRememberedMember() {
+  try {
+    const raw = localStorage.getItem(LEAVE_CONFIG.REMEMBER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.memberNo && parsed.dob) return parsed;
+  } catch (e) {}
+  return null;
+}
+
+function clearRememberedMember() {
+  try {
+    localStorage.removeItem(LEAVE_CONFIG.REMEMBER_KEY);
+  } catch (e) {}
 }
 
 /* ---------------- Cloud Fetch ---------------- */
@@ -189,7 +226,185 @@ async function fetchCloudState() {
   }
 }
 
+/* ---------------- Portal Tabs (Jadwal & Skuad vs Ajukan Izin) ---------------- */
+function switchPortalTab(tab) {
+  activePortalTab = tab === 'izin' ? 'izin' : 'jadwal';
+  const btnJadwal = document.getElementById('btnPortalTabJadwal');
+  const btnIzin = document.getElementById('btnPortalTabIzin');
+  const secJadwal = document.getElementById('portalTabJadwal');
+  const secIzin = document.getElementById('portalTabIzin');
+
+  if (btnJadwal) btnJadwal.classList.toggle('is-active', activePortalTab === 'jadwal');
+  if (btnIzin) btnIzin.classList.toggle('is-active', activePortalTab === 'izin');
+  if (secJadwal) secJadwal.classList.toggle('is-hidden', activePortalTab !== 'jadwal');
+  if (secIzin) secIzin.classList.toggle('is-hidden', activePortalTab !== 'izin');
+
+  if (activePortalTab === 'jadwal' && verifiedStudent) {
+    renderPortalTournaments();
+  }
+}
+
+/* ---------------- Render Jadwal Turnamen & Sparing + Skuad ---------------- */
+function getPositionGroupOrder(pos) {
+  const p = String(pos || '').toLowerCase();
+  if (p.includes('kiper') || p.includes('gawang')) return { idx: 1, label: 'Kiper' };
+  if (p.includes('bek') || p.includes('defender')) return { idx: 2, label: 'Bek' };
+  if (p.includes('gelandang') || p.includes('midfielder')) return { idx: 3, label: 'Gelandang' };
+  if (p.includes('penyerang') || p.includes('striker')) return { idx: 4, label: 'Penyerang' };
+  return { idx: 5, label: 'Pemain' };
+}
+
+function renderPortalTournaments() {
+  if (!verifiedStudent || !cachedCloudState) return;
+  const myKu = getStudentKu(verifiedStudent);
+  const allTournaments = Array.isArray(cachedCloudState.tournaments) ? cachedCloudState.tournaments : [];
+  const allStudents = Array.isArray(cachedCloudState.students) ? cachedCloudState.students : [];
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  // Urutkan jadwal terdekat dulu, lalu yang sudah lewat
+  const sorted = [...allTournaments].sort((a, b) => {
+    const aPast = a.date && a.date < todayStr ? 1 : 0;
+    const bPast = b.date && b.date < todayStr ? 1 : 0;
+    if (aPast !== bPast) return aPast - bPast;
+    return String(a.date || '').localeCompare(String(b.date || ''));
+  });
+
+  const myKuEvents = sorted.filter(t => t && (t.ku === myKu || t.ku === 'ALL'));
+  const visibleEvents = showAllKuTournaments ? sorted : myKuEvents;
+
+  // Update count badge & scope buttons
+  const countBadge = document.getElementById('portalTabJadwalCount');
+  if (countBadge) {
+    const upcomingMyKu = myKuEvents.filter(t => !t.date || t.date >= todayStr).length;
+    countBadge.textContent = String(upcomingMyKu);
+  }
+  const btnMyKu = document.getElementById('btnScopeMyKu');
+  const btnAllKu = document.getElementById('btnScopeAllKu');
+  if (btnMyKu) {
+    btnMyKu.textContent = `Khusus ${myKu}`;
+    btnMyKu.classList.toggle('is-active', !showAllKuTournaments);
+  }
+  if (btnAllKu) {
+    btnAllKu.classList.toggle('is-active', showAllKuTournaments);
+  }
+
+  const listEl = document.getElementById('portalTournamentList');
+  if (!listEl) return;
+
+  if (visibleEvents.length === 0) {
+    listEl.innerHTML = `
+      <div class="trn-empty-box">
+        <div class="trn-empty-title">Belum Ada Jadwal Turnamen / Sparing untuk ${escapeHtml(showAllKuTournaments ? 'Semua KU' : myKu)}</div>
+        <p class="trn-empty-desc">Begitu pelatih merilis jadwal turnamen atau sparing untuk ${escapeHtml(myKu)}, jadwal dan daftar pemain terpilih akan otomatis muncul di sini.</p>
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = visibleEvents.map(trn => {
+    const squadIds = Array.isArray(trn.squadIds) ? trn.squadIds : [];
+    const isMeInSquad = squadIds.includes(verifiedStudent.id);
+    const hasSquadList = squadIds.length > 0;
+    const isSparing = trn.type === 'Sparing';
+    const isPast = trn.date && trn.date < todayStr;
+    const kuLabel = trn.ku === 'ALL' ? 'Semua KU' : trn.ku;
+    const dayName = getDayNameId(trn.date);
+
+    let bannerClass = 'is-tbd';
+    let bannerText = 'Daftar pemain yang main segera diumumkan pelatih';
+    if (isMeInSquad) {
+      bannerClass = 'is-in';
+      bannerText = '✓ KAMU MASUK SKUAD PERTANDINGAN INI!';
+    } else if (hasSquadList && (trn.ku === myKu || trn.ku === 'ALL')) {
+      bannerClass = 'is-out';
+      bannerText = 'Belum masuk skuad kali ini — Tetap semangat latihan!';
+    } else if (hasSquadList) {
+      bannerClass = 'is-out';
+      bannerText = `Jadwal khusus ${kuLabel}`;
+    }
+
+    // Kumpulkan pemain terpilih & kelompokkan per posisi
+    const squadPlayers = squadIds
+      .map(id => allStudents.find(s => s.id === id))
+      .filter(Boolean);
+
+    const grouped = new Map();
+    squadPlayers.forEach(st => {
+      const grp = getPositionGroupOrder(st.posisi);
+      if (!grouped.has(grp.idx)) grouped.set(grp.idx, { label: grp.label, players: [] });
+      grouped.get(grp.idx).players.push(st);
+    });
+    const sortedGroups = [...grouped.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]);
+
+    const squadHtml = sortedGroups.length > 0
+      ? sortedGroups.map(g => `
+          <div class="trn-pos-group">
+            <div class="trn-pos-label">${escapeHtml(g.label)} (${g.players.length})</div>
+            <div class="trn-player-chips">
+              ${g.players.map(st => {
+                const isMe = st.id === verifiedStudent.id;
+                return `<span class="trn-player-chip ${isMe ? 'is-me' : ''}"><span class="chip-no">#${escapeHtml(st.no)}</span> ${escapeHtml(st.nama)}${isMe ? ' (Kamu)' : ''}</span>`;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')
+      : `<p class="field-hint">Daftar pemain yang berangkat sedang disiapkan oleh pelatih.</p>`;
+
+    return `
+      <article class="trn-card ${isMeInSquad ? 'is-selected-me' : ''}">
+        <div class="trn-status-banner ${bannerClass}">
+          <span>${escapeHtml(bannerText)}</span>
+          ${isPast ? '<span style="opacity:0.8;font-size:0.7rem;">SELESAI</span>' : ''}
+        </div>
+        <div class="trn-card-body">
+          <div class="trn-card-badges">
+            <span class="trn-pill ${isSparing ? 'is-sparing' : 'is-turnamen'}">${escapeHtml(trn.type || 'Turnamen')}</span>
+            <span class="trn-pill is-ku">${escapeHtml(kuLabel)}</span>
+          </div>
+
+          <h3 class="trn-card-title">${escapeHtml(trn.title)}</h3>
+
+          <div class="trn-meta-box">
+            <div class="trn-meta-row"><strong>Tanggal:</strong> <span>${dayName ? escapeHtml(dayName) + ', ' : ''}${escapeHtml(formatDateId(trn.date))}${trn.time ? ' • ' + escapeHtml(trn.time) : ''}</span></div>
+            <div class="trn-meta-row"><strong>Lokasi:</strong> <span>${escapeHtml(trn.location || '-')}</span></div>
+            ${trn.notes ? `<div class="trn-meta-row"><strong>Catatan:</strong> <span>${escapeHtml(trn.notes)}</span></div>` : ''}
+          </div>
+
+          <div class="trn-squad-block">
+            <div class="trn-squad-heading">Pemain yang Main (${squadPlayers.length} Pemain)</div>
+            ${squadHtml}
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
 /* ---------------- Verifikasi Kode Member + Tanggal Lahir ---------------- */
+function findVerifiedStudentInData(data, rawCode, dob) {
+  const normCode = normalizeMemberCode(rawCode);
+  const activeStudents = (data.students || []).filter(s => !s.lulus);
+  const codeDigits = normCode.replace(/\D/g, '');
+
+  const matchedByCode = activeStudents.find(s => {
+    const sCode = normalizeMemberCode(s.memberNo);
+    if (sCode === normCode) return true;
+    if (codeDigits && codeDigits.length >= 4 && sCode.endsWith(codeDigits)) return true;
+    return false;
+  });
+
+  if (!matchedByCode) {
+    return { ok: false, error: `Kode Member "${normCode}" tidak ditemukan di daftar siswa aktif. Pastikan penulisan sesuai Kartu Member atau hubungi Admin.` };
+  }
+  if (!matchedByCode.tglLahir) {
+    return { ok: false, error: 'Tanggal lahir untuk member ini belum dilengkapi di data akademi. Silakan hubungi Admin via WhatsApp agar dilengkapi terlebih dahulu.' };
+  }
+  if (String(matchedByCode.tglLahir).trim() !== String(dob).trim()) {
+    return { ok: false, error: 'Tanggal lahir tidak cocok dengan Kode Member tersebut. Periksa kembali tanggal lahir sesuai pendaftaran.' };
+  }
+  return { ok: true, student: matchedByCode };
+}
+
 function showVerifiedStudentUI(st) {
   verifiedStudent = st;
   const ku = getStudentKu(st);
@@ -199,7 +414,7 @@ function showVerifiedStudentUI(st) {
 
   const avatarInner = document.getElementById('verifiedAvatarInner');
   if (st.foto) {
-    avatarInner.innerHTML = `<img src="${st.foto}" alt="${st.nama}" />`;
+    avatarInner.innerHTML = `<img src="${st.foto}" alt="${escapeHtml(st.nama)}" />`;
   } else {
     avatarInner.textContent = `#${st.no || 'BU'}`;
   }
@@ -210,11 +425,14 @@ function showVerifiedStudentUI(st) {
 
   setLeaveAlert('');
   populateSessionOptions();
+  renderPortalTournaments();
+  switchPortalTab(activePortalTab);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function resetToVerifyStep() {
+function resetToVerifyStep(clearSaved = true) {
   verifiedStudent = null;
+  if (clearSaved) clearRememberedMember();
   document.getElementById('leaveForm').reset();
   const today = new Date().toISOString().slice(0, 10);
   document.getElementById('inputLeaveDate').value = today;
@@ -244,7 +462,6 @@ async function submitLeaveToCloud(leaveRecord) {
     cloudState.activityLog = [];
   }
 
-  // Cegah duplikat identik pada hari & siswa yang sama saat masih pending
   const isDuplicate = cloudState.leaveRequests.some(item =>
     item.status === 'pending' &&
     item.studentId === leaveRecord.studentId &&
@@ -303,9 +520,19 @@ function renderSuccessScreen(rec) {
 }
 
 /* ---------------- Init & Event Listeners ---------------- */
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   const footerYear = document.getElementById('footerYear');
   if (footerYear) footerYear.textContent = String(new Date().getFullYear());
+
+  // Baca parameter tab awal dari URL (?tab=izin atau ?tab=jadwal)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = (params.get('tab') || '').toLowerCase();
+    if (tabParam === 'izin') activePortalTab = 'izin';
+    else activePortalTab = 'jadwal';
+  } catch (e) {
+    activePortalTab = 'jadwal';
+  }
 
   const today = new Date().toISOString().slice(0, 10);
   const dateInput = document.getElementById('inputLeaveDate');
@@ -316,8 +543,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
   populateSessionOptions();
 
-  // Muat data siswa di latar belakang agar verifikasi instan
-  fetchCloudState().catch(() => {});
+  // Bind portal tab switcher
+  document.getElementById('btnPortalTabJadwal').addEventListener('click', () => switchPortalTab('jadwal'));
+  document.getElementById('btnPortalTabIzin').addEventListener('click', () => switchPortalTab('izin'));
+
+  document.getElementById('btnScopeMyKu').addEventListener('click', () => {
+    showAllKuTournaments = false;
+    renderPortalTournaments();
+  });
+  document.getElementById('btnScopeAllKu').addEventListener('click', () => {
+    showAllKuTournaments = true;
+    renderPortalTournaments();
+  });
+  document.getElementById('btnRefreshPortalData').addEventListener('click', async () => {
+    showToast('Memuat jadwal terbaru...');
+    try {
+      await fetchCloudState();
+      if (verifiedStudent) {
+        const refreshed = (cachedCloudState.students || []).find(s => s.id === verifiedStudent.id);
+        if (refreshed) verifiedStudent = refreshed;
+        renderPortalTournaments();
+      }
+      showToast('Jadwal & skuad terbaru berhasil dimuat!');
+    } catch (e) {
+      showToast('Gagal memuat ulang, cek koneksi internet.');
+    }
+  });
+
+  // Muat data siswa di latar belakang + auto-masuk jika sebelumnya mencentang "Ingat di HP ini"
+  const remembered = loadRememberedMember();
+  fetchCloudState()
+    .then(data => {
+      if (remembered && !verifiedStudent) {
+        const res = findVerifiedStudentInData(data, remembered.memberNo, remembered.dob);
+        if (res.ok) {
+          showVerifiedStudentUI(res.student);
+        }
+      }
+    })
+    .catch(() => {});
 
   // Form Step 1: Verifikasi Kode Member + Tanggal Lahir
   const verifyForm = document.getElementById('verifyMemberForm');
@@ -330,6 +594,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rawCode = document.getElementById('inputMemberCode').value;
     const normCode = normalizeMemberCode(rawCode);
     const dob = document.getElementById('inputMemberDob').value;
+    const rememberChecked = document.getElementById('chkRememberMember')?.checked;
 
     if (!normCode || normCode.length < 5) {
       setVerifyAlert('Mohon masukkan Kode Member yang tertera pada Kartu Member (contoh: BUFA-104821).');
@@ -349,34 +614,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const data = cachedCloudState || await fetchCloudState();
-      const activeStudents = (data.students || []).filter(s => !s.lulus);
-      const codeDigits = normCode.replace(/\D/g, '');
-
-      const matchedByCode = activeStudents.find(s => {
-        const sCode = normalizeMemberCode(s.memberNo);
-        if (sCode === normCode) return true;
-        // Cocokkan jika user hanya memasukkan angka akhir yang unik
-        if (codeDigits && codeDigits.length >= 4 && sCode.endsWith(codeDigits)) return true;
-        return false;
-      });
-
-      if (!matchedByCode) {
-        setVerifyAlert(`Kode Member "${normCode}" tidak ditemukan di daftar siswa aktif. Pastikan penulisan sesuai Kartu Member atau hubungi Admin.`);
+      const result = findVerifiedStudentInData(data, normCode, dob);
+      if (!result.ok) {
+        setVerifyAlert(result.error);
         return;
       }
 
-      if (!matchedByCode.tglLahir) {
-        setVerifyAlert('Tanggal lahir untuk member ini belum dilengkapi di data akademi. Silakan hubungi Admin via WhatsApp agar dilengkapi terlebih dahulu.');
-        return;
+      if (rememberChecked) {
+        saveRememberedMember(result.student.memberNo, dob);
+      } else {
+        clearRememberedMember();
       }
 
-      if (String(matchedByCode.tglLahir).trim() !== String(dob).trim()) {
-        setVerifyAlert('Tanggal lahir tidak cocok dengan Kode Member tersebut. Periksa kembali tanggal lahir sesuai pendaftaran.');
-        return;
-      }
-
-      showVerifiedStudentUI(matchedByCode);
-      showToast(`Terverifikasi: ${matchedByCode.nama}`);
+      showVerifiedStudentUI(result.student);
+      showToast(`Selamat datang, ${result.student.nama}!`);
     } catch (err) {
       setVerifyAlert(`Gagal terhubung ke server akademi (${err.message || 'koneksi terputus'}). Coba beberapa saat lagi atau hubungi Admin via WhatsApp.`);
     } finally {
@@ -385,7 +636,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  document.getElementById('btnChangeMember').addEventListener('click', resetToVerifyStep);
+  document.getElementById('btnChangeMember').addEventListener('click', () => resetToVerifyStep(true));
 
   // Form Step 2: Kirim Pengajuan Izin
   const leaveForm = document.getElementById('leaveForm');
@@ -396,7 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setLeaveAlert('');
 
     if (!verifiedStudent) {
-      resetToVerifyStep();
+      resetToVerifyStep(false);
       return;
     }
 
@@ -459,7 +710,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Tombol WhatsApp & Reset
+  // Tombol WhatsApp & Kembali ke Portal
   document.querySelectorAll('[data-wa-help]').forEach(btn => {
     btn.addEventListener('click', () => openAdminWhatsApp());
   });
@@ -470,9 +721,17 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const r = lastSubmittedLeave;
-    const msg = `Halo Admin / Pelatih ${LEAVE_CONFIG.ACADEMY_NAME},\nSaya baru saja mengirim pengajuan *${r.typeLabel}* melalui website:\n\n• Kode Izin: *${r.leaveCode}*\n• Nama: *${r.nama}* (${r.ku})\n• Member ID: *${r.memberNo}*\n• Tanggal Latihan: ${formatDateId(r.date)} (Sesi ${r.sessionIndex} - ${r.sessionDay})\n• Alasan: ${r.reason}\n\nTerima kasih.`;
+    const msg = `Halo Admin / Pelatih ${LEAVE_CONFIG.ACADEMY_NAME},\nSaya baru saja mengirim pengajuan *${r.typeLabel}* melalui Portal Siswa:\n\n• Kode Izin: *${r.leaveCode}*\n• Nama: *${r.nama}* (${r.ku})\n• Member ID: *${r.memberNo}*\n• Tanggal Latihan: ${formatDateId(r.date)} (Sesi ${r.sessionIndex} - ${r.sessionDay})\n• Alasan: ${r.reason}\n\nTerima kasih.`;
     openAdminWhatsApp(msg);
   });
 
-  document.getElementById('btnSubmitAnotherLeave').addEventListener('click', resetToVerifyStep);
+  document.getElementById('btnBackToPortalFromSuccess').addEventListener('click', () => {
+    document.getElementById('leaveForm').reset();
+    document.getElementById('inputLeaveDate').value = new Date().toISOString().slice(0, 10);
+    autoMatchSessionByDate(document.getElementById('inputLeaveDate').value);
+    document.getElementById('successSection').classList.add('is-hidden');
+    document.getElementById('leaveMainSection').classList.remove('is-hidden');
+    switchPortalTab('jadwal');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 });
