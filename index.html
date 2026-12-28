@@ -216,9 +216,9 @@
   <header class="bg-emerald-700 text-white shadow-sm sticky top-0 z-30 no-print">
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-emerald-600 border border-emerald-400/40 flex items-center justify-center shrink-0">
-          <i data-lucide="trophy" class="w-5 h-5 text-amber-300"></i>
-        </div>
+        <button type="button" id="headerLogoBtn" title="Logo Badung United" class="w-10 h-10 rounded-xl bg-white/95 border border-amber-300 p-1 flex items-center justify-center shrink-0 shadow-sm hover:opacity-90 transition cursor-pointer overflow-hidden">
+          <img id="headerLogoImg" src="assets/logo-128.webp" alt="Logo Badung United" class="w-full h-full object-contain" />
+        </button>
         <div class="min-w-0">
           <h1 id="headerAcademyName" class="font-bold text-base sm:text-lg leading-tight truncate">Badung United Football Academy</h1>
           <p id="headerSemesterLabel" class="text-xs text-emerald-100 truncate">Semester Ganjil 2026 • 24 Minggu (3x Latihan/Minggu)</p>
@@ -1445,6 +1445,22 @@
         <div class="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3 overscroll-contain">
           <!-- Panel 1: Umum & SPP -->
           <div id="stab-panel-umum" class="stab-panel space-y-3">
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 flex items-center gap-3">
+              <img id="settingsLogoPreview" src="assets/logo-128.webp" alt="Logo Akademi" class="w-14 h-14 rounded-xl object-contain bg-white p-1 border border-emerald-200 shrink-0 shadow-sm" />
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <div class="text-xs font-bold text-emerald-900">Logo Akademi (Pojok Kiri Atas &amp; Portal)</div>
+                <p class="text-[11px] text-slate-600 leading-snug">Ubah logo di pojok kiri atas &amp; halaman portal (PNG/JPG/WEBP).</p>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <label for="inputAcademyLogo" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer transition">
+                    Ganti Logo
+                  </label>
+                  <input id="inputAcademyLogo" type="file" accept="image/*" class="hidden" />
+                  <button type="button" id="btnResetAcademyLogo" class="hidden px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+                    Reset Default
+                  </button>
+                </div>
+              </div>
+            </div>
             <div>
               <label for="inputAcademyName" class="block text-xs font-semibold text-slate-600 mb-1">Nama Akademi / SSB</label>
               <input id="inputAcademyName" type="text" required class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
@@ -2733,10 +2749,30 @@
       return { label: 'D (Perlu Pembinaan)', color: 'text-red-700 bg-red-100' };
     }
 
+    function getActiveLogoSrc() {
+      const custom = state && state.settings ? String(state.settings.customLogo || '').trim() : '';
+      if (custom && (custom.startsWith('https://lh3.googleusercontent.com/') ||
+                     custom.startsWith('https://drive.google.com/') ||
+                     /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(custom) ||
+                     custom.startsWith('assets/'))) {
+        return custom;
+      }
+      return ACADEMY_LOGO;
+    }
+
     function renderHeader() {
       document.getElementById('headerAcademyName').textContent = state.settings.academyName;
       document.getElementById('headerSemesterLabel').textContent =
         `${state.settings.semesterName} • ${TOTAL_WEEKS} Minggu (${SESSIONS_PER_WEEK}x Latihan/Minggu)`;
+      const logoSrc = getActiveLogoSrc();
+      ['headerLogoImg', 'berandaLogoImg', 'loginLogoImg'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.getAttribute('src') !== logoSrc) el.src = logoSrc;
+      });
+      const logoBtn = document.getElementById('headerLogoBtn');
+      if (logoBtn) {
+        logoBtn.title = isAdmin() ? 'Klik untuk ubah logo akademi (Admin)' : state.settings.academyName;
+      }
       const syncBtn = document.getElementById('btnQuickSync');
       if (state.settings.syncUrl && state.settings.syncUrl.startsWith('https://')) {
         syncBtn.classList.remove('hidden');
@@ -6532,6 +6568,10 @@
       renderUserList();
       renderActivityLog();
       renderCloudPayloadDiagnostics();
+      pendingCustomLogo = (state.settings && state.settings.customLogo) ? state.settings.customLogo : '';
+      const logoInp = document.getElementById('inputAcademyLogo');
+      if (logoInp) logoInp.value = '';
+      renderSettingsLogoPreview(pendingCustomLogo || ACADEMY_LOGO);
       document.getElementById('inputDay1').value = state.settings.sessionDays[0];
       document.getElementById('inputDay2').value = state.settings.sessionDays[1];
       document.getElementById('inputDay3').value = state.settings.sessionDays[2];
@@ -6802,6 +6842,61 @@
       }
     });
 
+    let pendingCustomLogo = '';
+
+    function renderSettingsLogoPreview(logoSrc) {
+      const img = document.getElementById('settingsLogoPreview');
+      const resetBtn = document.getElementById('btnResetAcademyLogo');
+      const hasCustom = Boolean(logoSrc && logoSrc !== ACADEMY_LOGO);
+      if (img) img.src = logoSrc || ACADEMY_LOGO;
+      if (resetBtn) resetBtn.classList.toggle('hidden', !hasCustom);
+    }
+
+    document.getElementById('headerLogoBtn').addEventListener('click', () => {
+      if (isAdmin()) {
+        openSettingsModal();
+      } else {
+        switchTab('beranda');
+      }
+    });
+
+    document.getElementById('inputAcademyLogo').addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const fname = String(file.name || '').toLowerCase();
+      const ftype = String(file.type || '').toLowerCase();
+      if (fname.endsWith('.heic') || fname.endsWith('.heif') || ftype.includes('heic') || ftype.includes('heif')) {
+        showToast('Format HEIC belum didukung. Gunakan file PNG, JPG, atau WEBP.');
+        e.target.value = '';
+        return;
+      }
+      if (!ftype.startsWith('image/')) {
+        showToast('Pilih file gambar (PNG / JPG / WEBP) untuk logo.');
+        e.target.value = '';
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showToast('Ukuran file logo maksimal 10 MB.');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        pendingCustomLogo = ev.target.result;
+        renderSettingsLogoPreview(pendingCustomLogo);
+        showToast('Logo baru dipilih! Klik "Simpan" di bawah untuk menerapkan.');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btnResetAcademyLogo').addEventListener('click', () => {
+      pendingCustomLogo = '';
+      const inp = document.getElementById('inputAcademyLogo');
+      if (inp) inp.value = '';
+      renderSettingsLogoPreview(ACADEMY_LOGO);
+      showToast('Logo dikembalikan ke default. Klik "Simpan" untuk menerapkan.');
+    });
+
     document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
     document.getElementById('btnCloseSettingsModal').addEventListener('click', closeSettingsModal);
     document.getElementById('btnCancelSettingsModal').addEventListener('click', closeSettingsModal);
@@ -6821,6 +6916,7 @@
       state.settings.bankAccount = document.getElementById('inputBankAccount').value.trim();
       state.settings.bankOwner = document.getElementById('inputBankOwner').value.trim();
       state.settings.syncUrl = document.getElementById('inputSyncUrl').value.trim();
+      state.settings.customLogo = pendingCustomLogo;
       state.settings.sessionDays = [
         document.getElementById('inputDay1').value.trim() || 'Selasa',
         document.getElementById('inputDay2').value.trim() || 'Kamis',
@@ -6831,7 +6927,8 @@
       closeSettingsModal();
       switchTab(currentTab);
       const res = await flushOutbox(false);
-      showToast(res.ok ? 'Pengaturan berhasil disimpan ke server!' : 'Pengaturan tersimpan di HP, menunggu sinyal.');
+      if (res.ok) renderHeader();
+      showToast(res.ok ? 'Pengaturan & logo berhasil disimpan ke server!' : 'Pengaturan tersimpan di HP, menunggu sinyal.');
     });
 
     document.getElementById('btnExportCsv').addEventListener('click', exportCsv);

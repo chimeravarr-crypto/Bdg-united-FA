@@ -108,19 +108,30 @@ function doGet(e) {
       });
     }
 
-    // 2. Info publik aman (hanya nama akademi, WA admin, hari sesi — nol data anak/PIN)
+    // 2. Info publik aman (hanya nama akademi, logo, WA admin, hari sesi — nol data anak/PIN)
     if (mode === 'public_info' || mode === 'auth') {
       var stPub = loadStateObject_(false);
       var setPub = (stPub && stPub.settings) ? stPub.settings : {};
+      var pubName = setPub.academyName || 'Badung United Football Academy';
+      var pubWa = setPub.adminWaPhone || '62895386867457';
+      var pubDays = Array.isArray(setPub.sessionDays) && setPub.sessionDays.length === 3
+        ? setPub.sessionDays
+        : ['Selasa', 'Kamis', 'Sabtu'];
+      var pubLogo = isAllowedPhotoUrl_(setPub.customLogo) ? setPub.customLogo : '';
       return jsonResponse_({
         ok: true,
         apiVersion: BUFA_API_VERSION,
         authMode: 'server',
-        academyName: setPub.academyName || 'Badung United Football Academy',
-        adminWaPhone: setPub.adminWaPhone || '62895386867457',
-        sessionDays: Array.isArray(setPub.sessionDays) && setPub.sessionDays.length === 3
-          ? setPub.sessionDays
-          : ['Selasa', 'Kamis', 'Sabtu']
+        academyName: pubName,
+        adminWaPhone: pubWa,
+        sessionDays: pubDays,
+        customLogo: pubLogo,
+        settings: {
+          academyName: pubName,
+          adminWaPhone: pubWa,
+          sessionDays: pubDays,
+          customLogo: pubLogo
+        }
       });
     }
 
@@ -1124,6 +1135,23 @@ function applySingleOp_(st, actor, op, actionPass, photoUpdates) {
     allowedKeys.forEach(function(k) {
       if (setIn[k] !== undefined) st.settings[k] = setIn[k];
     });
+    if (setIn.customLogo !== undefined) {
+      if (setIn.customLogo === '') {
+        st.settings.customLogo = '';
+        st.settings.customLogoDriveId = '';
+      } else if (isBase64Image_(setIn.customLogo)) {
+        if (String(setIn.customLogo).length > MAX_REG_PHOTO_B64_CHARS) {
+          return { ok: false, error: 'Ukuran file logo terlalu besar (maksimal 15 MB).' };
+        }
+        var upLogo = saveBase64PhotoToDrive_(setIn.customLogo, 'logo_akademi_' + Date.now(), null);
+        if (upLogo) {
+          st.settings.customLogo = upLogo.viewUrl;
+          st.settings.customLogoDriveId = upLogo.fileId;
+        }
+      } else if (isAllowedPhotoUrl_(setIn.customLogo)) {
+        st.settings.customLogo = setIn.customLogo;
+      }
+    }
     prependActivityLog_(st, actor.nama, 'Perbarui pengaturan akademi');
     return { ok: true };
   }
@@ -1367,6 +1395,7 @@ function buildPortalResponse_(stateObj, student, portalToken) {
     settings: {
       academyName: stSet.academyName || 'Badung United Football Academy',
       adminWaPhone: stSet.adminWaPhone || '62895386867457',
+      customLogo: isAllowedPhotoUrl_(stSet.customLogo) ? stSet.customLogo : '',
       sessionDays: Array.isArray(stSet.sessionDays) && stSet.sessionDays.length === 3
         ? stSet.sessionDays
         : ['Selasa', 'Kamis', 'Sabtu']

@@ -390,6 +390,12 @@ function applyPortalSettings(stSet) {
     sessionDays = stSet.sessionDays;
     populateSessionOptions();
   }
+  if (stSet.customLogo) {
+    const safeLogo = safePhotoUrl(stSet.customLogo);
+    if (safeLogo) {
+      document.querySelectorAll('.brand-crest').forEach(img => { img.src = safeLogo; });
+    }
+  }
 }
 
 /* ---------------- Scan Kartu Member (Kamera & Galeri HP) ---------------- */

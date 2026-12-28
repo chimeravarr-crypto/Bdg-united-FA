@@ -196,9 +196,14 @@ async function fetchPublicAdminInfo() {
     clearTimeout(t);
     if (!res.ok) return;
     const data = JSON.parse((await res.text()) || '{}');
-    if (data && data.settings && data.settings.adminWaPhone && normalizeWaNumber(data.settings.adminWaPhone)) {
-      activeAdminWa = data.settings.adminWaPhone;
+    const stSet = (data && data.settings) ? data.settings : data;
+    if (stSet && stSet.adminWaPhone && normalizeWaNumber(stSet.adminWaPhone)) {
+      activeAdminWa = stSet.adminWaPhone;
       updateAdminWaUI();
+    }
+    const rawLogo = stSet && stSet.customLogo ? String(stSet.customLogo).trim() : '';
+    if (rawLogo && (rawLogo.startsWith('https://lh3.googleusercontent.com/') || rawLogo.startsWith('https://drive.google.com/'))) {
+      document.querySelectorAll('.brand-crest, .id-card-crest').forEach(img => { img.src = rawLogo; });
     }
   } catch (e) {}
 }
