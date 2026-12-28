@@ -1,49 +1,62 @@
 /**
  * ============================================================================
- * BADUNG UNITED FOOTBALL ACADEMY — GOOGLE APPS SCRIPT v2 (TURBO + DRIVE HD)
+ * BADUNG UNITED FOOTBALL ACADEMY — GOOGLE APPS SCRIPT v3 (AMAN + TURBO + DRIVE HD)
  * ============================================================================
- * FITUR UTAMA v2:
- * 1. Memindahkan semua foto siswa & pendaftar (100% ASLI TANPA KOMPRESI) ke
- *    folder Google Drive: "Badung United FA - Foto Siswa HD".
- *    -> Ukuran data di Google Sheets turun dari ~29 MB menjadi ~20 KB!
- *    -> Waktu buka aplikasi & ajukan izin turun dari 60 detik menjadi ~1 detik!
- * 2. Jalur ringan khusus Portal Siswa (?mode=portal) & Submit Izin instan
- *    (action: "submit_leave" — kirim 0.3 KB saja, tidak kirim ulang seluruh DB).
- * 3. Jalur Submit Pendaftaran instan (action: "submit_registration") yang
- *    langsung simpan foto asli HD pendaftar ke Google Drive.
- * 4. Jalur ?mode=photo&id=... agar "Unduh Foto Asli" & "Kartu Member HD PNG"
- *    tetap 100% tajam tanpa kompresi & bebas error CORS.
- * 5. Cache RAM (CacheService) + Kunci antrean (LockService) agar aman dipakai
- *    banyak siswa/pelatih bersamaan tanpa saling timpa.
- * 6. Tetap mendukung penuh sheet SPP & Kas (spp_paid, kas_add, kas_edit,
- *    kas_delete, finance_reset).
+ * FITUR UTAMA v3:
+ * 1. KEAMANAN SERVER PENUH:
+ *    - Login diverifikasi di server menggunakan hash SHA-256 + salt (PIN asli
+ *      TIDAK PERNAH dikirim ke browser atau tampil di respons publik).
+ *    - Semua akses baca/ubah data Admin & Pelatih wajib membawa token sesi valid.
+ *    - Portal Siswa diverifikasi di server (Kode Member + Tanggal Lahir),
+ *      hanya mengirim data siswa tersebut & daftar nama tim (tanpa tgl lahir/HP anak lain).
+ *    - Pengambilan foto (?mode=photo / action: "get_photo") wajib token valid dan
+ *      dibatasi HANYA file gambar di dalam folder "Badung United FA - Foto Siswa HD".
+ *    - Aksi sensitif/hapus (hapus siswa, hapus user, ubah SPP, hapus kas, reset keuangan,
+ *      hapus izin/turnamen, impor backup) diverifikasi dengan kata sandi otorisasi Admin di server.
+ * 2. ANTI DATA HILANG & ANTI TIMPA:
+ *    - Perubahan dikirim per-operasi (action: "apply_ops") dan digabung atomik di server
+ *      dalam LockService dengan bypass cache, sehingga 2 pelatih bisa absen bersamaan tanpa saling timpa.
+ *    - Cadangan otomatis bergulir di sheet _BUFA_BACKUP_V3 (5 versi terakhir) & blokir hapus massal.
+ *    - Kode Member baru dibuat berurutan & dijamin unik oleh server (kode lama tetap utuh).
+ * 3. FOTO HD ASLI TANPA KOMPRESI + KECEPATAN TURBO:
+ *    - Foto siswa & pendaftar tetap 100% asli (0% kompresi) di Google Drive.
+ *    - Cek duplikat pendaftar dilakukan SEBELUM upload foto ke Drive + batas anti-spam.
+ *    - Cache RAM memeriksa ukuran byte UTF-8 aktual & selalu dibersihkan sebelum tulis baru.
  *
  * CARA PASANG (URL /exec TETAP SAMA, TIDAK PERLU UBAH LINK WEBSITE):
  * 1. Buka Google Sheets akademi -> Ekstensi -> Apps Script.
  * 2. Hapus kode lama, tempel SELURUH kode ini, lalu klik Simpan (Ctrl+S).
  * 3. Pilih fungsi "AKTIFKAN_DAN_PERCEPAT_SEKARANG" di dropdown atas, klik Jalankan (Run).
- *    - Saat diminta izin akses Google Drive & Sheets, klik Tinjau Izin -> Izinkan.
- *    - Tunggu ~10-20 detik hingga log menampilkan "SELESAI! Migrasi sukses".
+ *    - Tunggu ~10 detik hingga log menampilkan "SELESAI! Upgrade v3 sukses".
  * 4. Klik Terapkan (Deploy) -> Kelola deployment -> klik ikon pensil (Edit) ->
  *    Versi: pilih "Versi baru" -> klik Terapkan (Deploy).
- *    Selesai! URL /exec tetap sama dan website langsung ngebut!
  * ============================================================================
  */
 
-var BUFA_API_VERSION = 2;
+var BUFA_API_VERSION = 3;
 var STATE_SHEET_V2 = '_BUFA_STATE_V2';
+var BACKUP_SHEET_V3 = '_BUFA_BACKUP_V3';
 var DRIVE_FOLDER_NAME = 'Badung United FA - Foto Siswa HD';
-var CACHE_KEY_STATE = 'BUFA_STATE_V2_JSON';
-var CACHE_TTL_SEC = 300; // 5 menit di RAM Google
-var CHUNK_SIZE = 45000;  // Aman di bawah batas 50.000 karakter/sel Google Sheets
+var CACHE_KEY_STATE = 'BUFA_STATE_V3_JSON';
+var CACHE_TTL_SEC = 300;
+var CHUNK_SIZE = 45000;
+var MAX_CACHE_BYTES = 90000;
+var MAX_BACKUP_VERSIONS = 5;
+var SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;       // 14 hari untuk Admin/Pelatih
+var PORTAL_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari untuk Portal Siswa ("Ingat di HP ini")
+var MAX_STAFF_SESSIONS = 40;
+var MAX_PORTAL_SESSIONS = 200;
+var ACTION_GUARD_SALT = 'BUFA_GUARD_v3::';
+var DEFAULT_ACTION_GUARD_HASH = 'fddfbd594b7d9a5b6fa245ce93055fa5aad9ed11553465eed4727137bd6bb944';
+var MAX_PENDING_REGISTRATIONS = 150;
+var MAX_REG_PHOTO_B64_CHARS = 20 * 1024 * 1024; // ~15 MB foto asli tanpa kompresi
 
 /**
- * JALANKAN FUNGSI INI 1 KALI SAJA SETELAH TEMPEL KODE!
- * Fungsi ini akan:
- * - Meminta izin Google Drive secara otomatis
- * - Membaca seluruh data lama dari Google Sheets (tanpa menghapus sheet lama!)
- * - Memindahkan semua foto HD asli (0% kompresi) ke Google Drive
- * - Menyimpan database ringan (~20 KB) ke sheet _BUFA_STATE_V2
+ * JALANKAN FUNGSI INI 1 KALI SETELAH TEMPEL KODE v3!
+ * - Memindahkan sisa foto base64 ke Google Drive HD (0% kompresi)
+ * - Mengubah PIN user lama menjadi hash SHA-256 tersamar (PIN tetap sama saat login!)
+ * - Menyiapkan nomor urut Kode Member unik (kode lama tidak berubah)
+ * - Membuat cadangan awal di _BUFA_BACKUP_V3
  */
 function AKTIFKAN_DAN_PERCEPAT_SEKARANG() {
   var lock = LockService.getScriptLock();
@@ -51,18 +64,25 @@ function AKTIFKAN_DAN_PERCEPAT_SEKARANG() {
   try {
     var state = loadStateObject_(true);
     if (!state || !Array.isArray(state.students)) {
-      Logger.log('PERHATIAN: Belum ditemukan data siswa di Sheets. Jika ini sheet baru, buka aplikasi Admin lalu klik "Kirim ke Cloud" sekali.');
+      Logger.log('PERHATIAN: Belum ditemukan data siswa di Sheets.');
       return 'NO_EXISTING_DATA';
     }
 
-    var beforeBytes = JSON.stringify(state).length;
+    var beforeBytes = getUtf8ByteLength_(JSON.stringify(state));
     var migration = offloadBase64PhotosToDrive_(state);
-    saveStateObject_(state);
-    var afterBytes = JSON.stringify(state).length;
+    var hashedUsers = migratePlaintextPins_(state);
+    ensureMemberSequence_(state);
+    state.apiVersion = BUFA_API_VERSION;
+    state._rev = (Number(state._rev) || 0) + 1;
 
-    var msg = 'SELESAI! Migrasi sukses.\n'
+    saveBackupSnapshot_(state, 'Aktivasi v3');
+    saveStateObject_(state);
+    var afterBytes = getUtf8ByteLength_(JSON.stringify(state));
+
+    var msg = 'SELESAI! Upgrade v3 sukses.\n'
       + '• Jumlah siswa: ' + (state.students || []).length + '\n'
-      + '• Foto HD dipindahkan ke Google Drive ("' + DRIVE_FOLDER_NAME + '"): ' + migration.migratedCount + ' foto\n'
+      + '• Akun diamankan (hash SHA-256): ' + hashedUsers + ' akun\n'
+      + '• Foto HD dipindahkan ke Drive: ' + migration.migratedCount + ' foto\n'
       + '• Ukuran database Google Sheets: ' + formatBytes_(beforeBytes) + ' -> ' + formatBytes_(afterBytes) + '\n'
       + 'Sekarang klik Terapkan (Deploy) -> Kelola deployment -> Edit -> Versi baru -> Terapkan!';
     Logger.log(msg);
@@ -78,241 +98,1538 @@ function doGet(e) {
     var params = (e && e.parameter) ? e.parameter : {};
     var mode = String(params.mode || '').toLowerCase();
 
-    // 1. Ping super cepat untuk deteksi API v2 (~35 byte)
+    // 1. Ping ringan (tanpa data pribadi)
     if (mode === 'ping') {
-      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION, status: 'turbo_ready' });
-    }
-
-    // 2. Ambil 1 file foto asli HD dari Google Drive (untuk Kartu Member PNG & Unduh Foto Asli)
-    if (mode === 'photo') {
-      var fileId = String(params.id || '').trim();
-      if (!fileId) {
-        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Missing photo id' });
-      }
-      var file = DriveApp.getFileById(fileId);
-      var blob = file.getBlob();
-      var mimeType = blob.getContentType() || 'image/jpeg';
-      var b64 = Utilities.base64Encode(blob.getBytes());
       return jsonResponse_({
         ok: true,
         apiVersion: BUFA_API_VERSION,
-        id: fileId,
-        fileName: file.getName(),
-        mimeType: mimeType,
-        dataUrl: 'data:' + mimeType + ';base64,' + b64
+        status: 'turbo_ready',
+        authRequired: true
       });
     }
 
-    // Ambil state (otomatis dari RAM cache bila tersedia -> ~0.3 detik!)
-    var state = loadStateObject_(false);
-    if (!state || typeof state !== 'object') {
-      return jsonResponse_({ apiVersion: BUFA_API_VERSION });
-    }
-
-    // 3. Jalur ringan khusus cek login (?mode=auth)
-    if (mode === 'auth') {
+    // 2. Info publik aman (hanya nama akademi, WA admin, hari sesi — nol data anak/PIN)
+    if (mode === 'public_info' || mode === 'auth') {
+      var stPub = loadStateObject_(false);
+      var setPub = (stPub && stPub.settings) ? stPub.settings : {};
       return jsonResponse_({
+        ok: true,
         apiVersion: BUFA_API_VERSION,
-        mode: 'auth',
-        users: Array.isArray(state.users) ? state.users : [],
-        settings: state.settings || {}
+        authMode: 'server',
+        academyName: setPub.academyName || 'Badung United Football Academy',
+        adminWaPhone: setPub.adminWaPhone || '62895386867457',
+        sessionDays: Array.isArray(setPub.sessionDays) && setPub.sessionDays.length === 3
+          ? setPub.sessionDays
+          : ['Selasa', 'Kamis', 'Sabtu']
       });
     }
 
-    // 4. Jalur super ringan khusus Portal Siswa (?mode=portal) — TANPA base64 foto berat!
-    if (mode === 'portal') {
-      var lightStudents = (Array.isArray(state.students) ? state.students : []).map(function(s) {
-        var safeFoto = (s && typeof s.foto === 'string' && s.foto.indexOf('https://') === 0) ? s.foto : '';
-        return {
-          id: s.id,
-          nama: s.nama,
-          no: s.no,
-          memberNo: s.memberNo,
-          tglLahir: s.tglLahir || '',
-          ku: s.ku || '',
-          posisi: s.posisi || '',
-          lulus: Boolean(s.lulus),
-          foto: safeFoto
-        };
-      });
-      var stSettings = state.settings || {};
-      return jsonResponse_({
-        apiVersion: BUFA_API_VERSION,
-        mode: 'portal',
-        settings: {
-          academyName: stSettings.academyName || 'Badung United Football Academy',
-          adminWaPhone: stSettings.adminWaPhone || '62895386867457',
-          sessionDays: Array.isArray(stSettings.sessionDays) ? stSettings.sessionDays : ['Selasa', 'Kamis', 'Sabtu']
-        },
-        students: lightStudents,
-        tournaments: Array.isArray(state.tournaments) ? state.tournaments : []
-      });
+    // 3. Ambil 1 file foto HD asli dari folder khusus (WAJIB token valid & cek folder!)
+    if (mode === 'photo') {
+      var fileId = String(params.id || '').trim();
+      var token = String(params.token || '').trim();
+      return handleAuthorizedPhotoFetch_(fileId, token);
     }
 
-    // 5. Default: Full state (sudah ~20 KB setelah foto dipindahkan ke Drive!)
-    state.apiVersion = BUFA_API_VERSION;
-    return jsonResponse_(state);
+    // 4. Semua mode lain (termasuk bare GET & ?mode=portal lama) DITOLAK tanpa autentikasi
+    return jsonResponse_({
+      ok: false,
+      apiVersion: BUFA_API_VERSION,
+      authRequired: true,
+      error: 'Silakan masuk terlebih dahulu.'
+    });
   } catch (err) {
-    return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: String(err && err.message ? err.message : err) });
+    return jsonResponse_({
+      ok: false,
+      apiVersion: BUFA_API_VERSION,
+      error: 'Terjadi gangguan pada server. Silakan coba lagi.'
+    });
   }
 }
 
 /* =========================== HTTP POST HANDLER =========================== */
 function doPost(e) {
   var lock = LockService.getScriptLock();
+  var locked = false;
   try {
-    lock.waitLock(25000);
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var payload = JSON.parse(rawBody || '{}');
     var action = payload && payload.action ? String(payload.action) : '';
 
-    // 1. ATOMIC SUBMIT IZIN SISWA (kirim 0.3 KB saja -> < 1 detik!)
-    if (action === 'submit_leave' && payload.leave) {
-      var stateLeave = loadStateObject_(false);
-      if (!stateLeave || !Array.isArray(stateLeave.students)) {
-        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Database belum siap.' });
+    // -------- A. AUTENTIKASI STAFF (ADMIN / KEPSEK / PELATIH) --------
+    if (action === 'login') {
+      var uname = String(payload.username || '').trim().toLowerCase();
+      var pin = String(payload.pin || '').trim();
+      if (!uname || !pin) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Masukkan username dan PIN terlebih dahulu.' });
       }
-      if (!Array.isArray(stateLeave.leaveRequests)) stateLeave.leaveRequests = [];
-      if (!Array.isArray(stateLeave.activityLog)) stateLeave.activityLog = [];
-
-      var rec = payload.leave;
-      var dupLeave = stateLeave.leaveRequests.some(function(item) {
-        return item && item.status === 'pending'
-          && item.studentId === rec.studentId
-          && item.date === rec.date
-          && item.type === rec.type;
-      });
-      if (!dupLeave) {
-        stateLeave.leaveRequests.unshift(rec);
-        prependActivityLog_(stateLeave, 'Pengajuan Izin Siswa',
-          (rec.typeLabel || 'Izin') + ': ' + (rec.nama || '-') + ' (' + (rec.ku || '-') + ' • ' + (rec.memberNo || '-') + ') tgl ' + (rec.date || '-'));
+      if (isRateLimited_('login_' + uname, 12, 600)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Terlalu banyak percobaan gagal. Coba lagi 10 menit lagi.' });
       }
-      saveStateObject_(stateLeave);
-      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION, action: 'submit_leave', duplicate: dupLeave });
-    }
 
-    // 2. ATOMIC SUBMIT PENDAFTARAN SISWA BARU (upload 1 foto saja langsung ke Drive HD!)
-    if (action === 'submit_registration' && payload.registration) {
-      var stateReg = loadStateObject_(false);
-      if (!stateReg || !Array.isArray(stateReg.students)) {
-        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Database belum siap.' });
+      lock.waitLock(25000);
+      locked = true;
+      var stLogin = loadStateObject_(true);
+      if (!stLogin || !Array.isArray(stLogin.users) || stLogin.users.length === 0) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Daftar akun akademi belum tersedia di server.' });
       }
-      if (!Array.isArray(stateReg.pendingRegistrations)) stateReg.pendingRegistrations = [];
-      if (!Array.isArray(stateReg.activityLog)) stateReg.activityLog = [];
+      var migrated = migratePlaintextPins_(stLogin);
+      if (migrated > 0) {
+        saveStateObject_(stLogin);
+      }
 
-      var reg = payload.registration;
-      // Simpan foto asli pendaftar (0% kompresi) langsung ke Google Drive!
-      if (reg.foto && isBase64Image_(reg.foto)) {
-        var uploaded = saveBase64PhotoToDrive_(reg.foto, 'reg_' + (reg.nama || 'pendaftar'), reg.fotoMeta);
-        if (uploaded) {
-          reg.foto = uploaded.viewUrl;
-          reg.fotoDriveId = uploaded.fileId;
-          reg.fotoDownloadUrl = uploaded.downloadUrl;
+      var foundUser = null;
+      for (var i = 0; i < stLogin.users.length; i++) {
+        var u = stLogin.users[i];
+        if (u && String(u.username || '').trim().toLowerCase() === uname) {
+          if (verifyUserPin_(u, pin)) {
+            foundUser = u;
+          }
+          break;
         }
       }
-
-      var dupReg = stateReg.pendingRegistrations.some(function(item) {
-        return item
-          && String(item.nama || '').trim().toLowerCase() === String(reg.nama || '').trim().toLowerCase()
-          && item.tglLahir === reg.tglLahir
-          && item.hpOrtu === reg.hpOrtu;
-      });
-      if (!dupReg) {
-        stateReg.pendingRegistrations.unshift(reg);
-        prependActivityLog_(stateReg, 'Pendaftaran Online',
-          'Pendaftar baru: ' + (reg.nama || '-') + ' (' + (reg.ku || '-') + ' • ' + (reg.posisiSingkat || reg.posisi || '-') + ') — Menunggu ACC');
+      if (!foundUser) {
+        recordRateLimitHit_('login_' + uname, 600);
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Username atau PIN salah.' });
       }
-      saveStateObject_(stateReg);
+
+      clearRateLimit_('login_' + uname);
+      var newToken = createStaffSession_(foundUser);
+      return jsonResponse_({
+        ok: true,
+        apiVersion: BUFA_API_VERSION,
+        token: newToken,
+        user: sanitizeUser_(foundUser),
+        state: sanitizeStateForRole_(stLogin, foundUser.role)
+      });
+    }
+
+    if (action === 'logout') {
+      revokeStaffSession_(String(payload.token || ''));
+      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION });
+    }
+
+    if (action === 'get_state') {
+      var sessRead = verifyStaffSession_(String(payload.token || ''));
+      if (!sessRead) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, authExpired: true, error: 'Sesi sudah berakhir. Silakan masuk lagi.' });
+      }
+      var stRead = loadStateObject_(false);
+      if (!stRead || !Array.isArray(stRead.students)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Data akademi belum tersedia.' });
+      }
+      // Pastikan user masih ada di state
+      var liveUser = findUserById_(stRead, sessRead.userId);
+      if (!liveUser) {
+        revokeStaffSession_(String(payload.token || ''));
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, authExpired: true, error: 'Akun sudah tidak aktif. Silakan masuk lagi.' });
+      }
+      return jsonResponse_({
+        ok: true,
+        apiVersion: BUFA_API_VERSION,
+        user: sanitizeUser_(liveUser),
+        state: sanitizeStateForRole_(stRead, liveUser.role)
+      });
+    }
+
+    if (action === 'get_photo') {
+      return handleAuthorizedPhotoFetch_(String(payload.id || '').trim(), String(payload.token || payload.portalToken || '').trim());
+    }
+
+    // -------- B. PORTAL SISWA (VERIFIKASI SERVER-SIDE + DATA TERBATAS) --------
+    if (action === 'portal_verify') {
+      var stPortal = loadStateObject_(false);
+      if (!stPortal || !Array.isArray(stPortal.students)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Data akademi belum siap. Coba sebentar lagi.' });
+      }
+
+      var verifiedSt = null;
+      var activePortalToken = String(payload.portalToken || '').trim();
+
+      if (activePortalToken) {
+        var pSess = verifyPortalSession_(activePortalToken);
+        if (pSess) {
+          verifiedSt = findActiveStudentById_(stPortal, pSess.studentId);
+        }
+        if (!verifiedSt) {
+          return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, portalExpired: true, error: 'Sesi kartu member perlu masuk ulang.' });
+        }
+      } else {
+        var normCode = normalizeMemberCode_(payload.memberNo);
+        var dob = String(payload.dob || '').trim();
+        if (!normCode || normCode.length < 5) {
+          return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Masukkan Kode Member sesuai Kartu Member (contoh: BUFA-104821).' });
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+          return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Pilih Tanggal Lahir anak dengan lengkap.' });
+        }
+        if (isRateLimited_('portal_' + normCode, 15, 600)) {
+          return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Terlalu banyak percobaan. Tunggu 10 menit atau hubungi Admin.' });
+        }
+
+        var matchRes = matchStudentByCode_(stPortal.students, normCode);
+        if (!matchRes.ok) {
+          recordRateLimitHit_('portal_' + normCode, 600);
+          return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: matchRes.error });
+        }
+        var cand = matchRes.student;
+        if (!cand.tglLahir) {
+          return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Tanggal lahir siswa ini belum terisi di data akademi. Hubungi Admin lewat WhatsApp ya.' });
+        }
+        if (String(cand.tglLahir).trim() !== dob) {
+          recordRateLimitHit_('portal_' + normCode, 600);
+          return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Tanggal lahir tidak cocok dengan Kode Member ini. Coba periksa lagi ya.' });
+        }
+        clearRateLimit_('portal_' + normCode);
+        verifiedSt = cand;
+        activePortalToken = createPortalSession_(verifiedSt.id);
+      }
+
+      return jsonResponse_(buildPortalResponse_(stPortal, verifiedSt, activePortalToken));
+    }
+
+    if (action === 'portal_logout') {
+      revokePortalSession_(String(payload.portalToken || ''));
+      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION });
+    }
+
+    // -------- C. SUBMIT IZIN SISWA (VERIFIKASI SERVER, WHITELIST FIELD, STATUS PENDING) --------
+    if (action === 'submit_leave') {
+      lock.waitLock(25000);
+      locked = true;
+      var stLeave = loadStateObject_(true);
+      if (!stLeave || !Array.isArray(stLeave.students)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Database belum siap.' });
+      }
+
+      var leaveStudent = null;
+      var pTok = String(payload.portalToken || '').trim();
+      if (pTok) {
+        var ps = verifyPortalSession_(pTok);
+        if (ps) leaveStudent = findActiveStudentById_(stLeave, ps.studentId);
+      }
+      if (!leaveStudent && payload.memberNo && payload.dob) {
+        var mRes = matchStudentByCode_(stLeave.students, normalizeMemberCode_(payload.memberNo));
+        if (mRes.ok && mRes.student.tglLahir && String(mRes.student.tglLahir).trim() === String(payload.dob).trim()) {
+          leaveStudent = mRes.student;
+        }
+      }
+      if (!leaveStudent) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, portalExpired: true, error: 'Verifikasi member diperlukan ulang. Silakan masuk lagi.' });
+      }
+
+      var rawLeave = payload.leave || payload;
+      var lType = String(rawLeave.type || '').toUpperCase();
+      if (lType !== 'I' && lType !== 'S') {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Pilih jenis ketidakhadiran: Izin atau Sakit.' });
+      }
+      var lDate = String(rawLeave.date || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(lDate)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Tanggal latihan tidak valid.' });
+      }
+      var lSessIdx = Math.max(1, Math.min(3, Number(rawLeave.sessionIndex) || 1));
+      var lReason = String(rawLeave.reason || '').trim().substring(0, 300);
+      if (lReason.length < 3) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Tuliskan alasan singkat minimal 3 huruf.' });
+      }
+      if (isRateLimited_('leave_' + leaveStudent.id, 10, 900)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Terlalu banyak pengiriman izin dalam waktu singkat. Coba sebentar lagi.' });
+      }
+      recordRateLimitHit_('leave_' + leaveStudent.id, 900);
+
+      var sDays = (stLeave.settings && Array.isArray(stLeave.settings.sessionDays) && stLeave.settings.sessionDays.length === 3)
+        ? stLeave.settings.sessionDays
+        : ['Selasa', 'Kamis', 'Sabtu'];
+      var stKu = computeKuServer_(leaveStudent.tglLahir) || leaveStudent.ku || 'KU-12';
+      var lCode = 'IZIN-' + getWitaYear_() + '-' + String(Math.floor(1000 + Math.random() * 9000));
+      var cleanLeave = {
+        id: 'izin_' + Date.now() + '_' + randomHex_(4),
+        leaveCode: lCode,
+        studentId: leaveStudent.id,
+        memberNo: leaveStudent.memberNo || '',
+        nama: leaveStudent.nama || '',
+        ku: stKu,
+        posisi: leaveStudent.posisi || '',
+        no: leaveStudent.no || '',
+        type: lType,
+        typeLabel: lType === 'S' ? 'Sakit' : 'Izin',
+        date: lDate,
+        sessionIndex: lSessIdx,
+        sessionDay: sDays[lSessIdx - 1] || ('Sesi ' + lSessIdx),
+        reason: lReason,
+        status: 'pending',
+        submittedAt: new Date().toISOString()
+      };
+
+      if (!Array.isArray(stLeave.leaveRequests)) stLeave.leaveRequests = [];
+      var dupLeave = stLeave.leaveRequests.some(function(item) {
+        return item && item.status === 'pending'
+          && item.studentId === cleanLeave.studentId
+          && item.date === cleanLeave.date
+          && item.type === cleanLeave.type;
+      });
+      if (!dupLeave) {
+        stLeave.leaveRequests.unshift(cleanLeave);
+        if (stLeave.leaveRequests.length > 250) {
+          stLeave.leaveRequests = stLeave.leaveRequests.slice(0, 250);
+        }
+        prependActivityLog_(stLeave, 'Pengajuan Izin Siswa',
+          cleanLeave.typeLabel + ': ' + cleanLeave.nama + ' (' + cleanLeave.ku + ' • ' + cleanLeave.memberNo + ') tgl ' + cleanLeave.date);
+        stLeave._rev = (Number(stLeave._rev) || 0) + 1;
+        saveStateObject_(stLeave);
+      }
+
+      return jsonResponse_({
+        ok: true,
+        apiVersion: BUFA_API_VERSION,
+        action: 'submit_leave',
+        duplicate: dupLeave,
+        leave: cleanLeave
+      });
+    }
+
+    // -------- D. SUBMIT PENDAFTARAN ONLINE (VALIDASI + ANTI-SPAM + CEK DUPLIKAT SEBELUM DRIVE) --------
+    if (action === 'submit_registration' && payload.registration) {
+      var rawReg = payload.registration;
+      var rNama = String(rawReg.nama || '').trim().substring(0, 100);
+      var rDob = String(rawReg.tglLahir || '').trim();
+      var rPosShort = String(rawReg.posisiSingkat || '').trim();
+      var rHpOrtu = String(rawReg.hpOrtu || '').trim().substring(0, 25);
+      var rHpSiswa = String(rawReg.hpSiswa || '').trim().substring(0, 25);
+      var rConsent = rawReg.parentConsent === true;
+      var posMap = {
+        'Kiper': 'Penjaga Gawang (Kiper)',
+        'Bek': 'Bek (Defender)',
+        'Gelandang': 'Gelandang (Midfielder)',
+        'Penyerang': 'Penyerang (Striker)'
+      };
+
+      if (rNama.length < 2) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Nama lengkap anak minimal 2 huruf.' });
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rDob)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Tanggal lahir tidak valid.' });
+      }
+      var rKu = computeKuServer_(rDob);
+      var rAge = getWitaYear_() - Number(rDob.split('-')[0]);
+      if (!rKu || rAge < 6 || rAge > 20) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Usia pendaftaran harus antara KU-6 sampai KU-20.' });
+      }
+      if (!posMap[rPosShort]) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Pilih posisi bermain: Kiper, Bek, Gelandang, atau Penyerang.' });
+      }
+      var ortuDigits = rHpOrtu.replace(/\D/g, '');
+      var siswaDigits = rHpSiswa.replace(/\D/g, '');
+      if (ortuDigits.length < 9 || ortuDigits.length > 15 || siswaDigits.length < 9 || siswaDigits.length > 15) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Nomor WhatsApp / telepon belum valid.' });
+      }
+      if (!rConsent) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Persetujuan orang tua/wali wajib dicentang terlebih dahulu.' });
+      }
+      if (!rawReg.foto || !isBase64Image_(rawReg.foto)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Foto wajah pendaftar wajib berupa file gambar yang valid.' });
+      }
+      if (String(rawReg.foto).length > MAX_REG_PHOTO_B64_CHARS) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Ukuran foto terlalu besar (maksimal ~15 MB). Coba pilih foto lain.' });
+      }
+      if (isRateLimited_('reg_' + ortuDigits, 5, 900)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Terlalu banyak pendaftaran dari nomor ini. Coba lagi 15 menit lagi atau chat Admin.' });
+      }
+
+      lock.waitLock(25000);
+      locked = true;
+      var stReg = loadStateObject_(true);
+      if (!stReg || !Array.isArray(stReg.students)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Database belum siap.' });
+      }
+      if (!Array.isArray(stReg.pendingRegistrations)) stReg.pendingRegistrations = [];
+      if (stReg.pendingRegistrations.length >= MAX_PENDING_REGISTRATIONS) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Antrean pendaftaran sedang penuh. Silakan hubungi Admin via WhatsApp.' });
+      }
+
+      // CEK DUPLIKAT SEBELUM UPLOAD KE DRIVE (cegah file yatim di Google Drive!)
+      var existingDup = null;
+      for (var d = 0; d < stReg.pendingRegistrations.length; d++) {
+        var it = stReg.pendingRegistrations[d];
+        if (it
+          && String(it.nama || '').trim().toLowerCase() === rNama.toLowerCase()
+          && it.tglLahir === rDob
+          && String(it.hpOrtu || '').replace(/\D/g, '') === ortuDigits) {
+          existingDup = it;
+          break;
+        }
+      }
+      if (existingDup) {
+        return jsonResponse_({
+          ok: true,
+          apiVersion: BUFA_API_VERSION,
+          action: 'submit_registration',
+          duplicate: true,
+          regCode: existingDup.regCode || '',
+          fotoDriveId: existingDup.fotoDriveId || ''
+        });
+      }
+
+      recordRateLimitHit_('reg_' + ortuDigits, 900);
+
+      // Upload foto ASLI TANPA KOMPRESI ke Google Drive
+      var uploaded = saveBase64PhotoToDrive_(rawReg.foto, 'reg_' + rNama, rawReg.fotoMeta);
+      if (!uploaded) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Gagal menyimpan foto ke Google Drive. Coba kirim ulang ya.' });
+      }
+
+      var regCode = 'REG-' + getWitaYear_() + '-' + String(Math.floor(1000 + Math.random() * 9000));
+      var cleanReg = {
+        id: 'reg_' + Date.now() + '_' + randomHex_(4),
+        regCode: regCode,
+        nama: rNama,
+        tglLahir: rDob,
+        ku: rKu,
+        posisi: posMap[rPosShort],
+        posisiSingkat: rPosShort,
+        hpSiswa: rHpSiswa,
+        hpOrtu: rHpOrtu,
+        foto: uploaded.viewUrl,
+        fotoDriveId: uploaded.fileId,
+        fotoDownloadUrl: uploaded.downloadUrl,
+        fotoMeta: sanitizeFotoMeta_(rawReg.fotoMeta),
+        parentConsent: true,
+        parentConsentAt: new Date().toISOString(),
+        status: 'pending',
+        submittedAt: new Date().toISOString()
+      };
+
+      stReg.pendingRegistrations.unshift(cleanReg);
+      prependActivityLog_(stReg, 'Pendaftaran Online',
+        'Pendaftar baru: ' + cleanReg.nama + ' (' + cleanReg.ku + ' • ' + cleanReg.posisiSingkat + ') — Menunggu ACC');
+      stReg._rev = (Number(stReg._rev) || 0) + 1;
+      saveStateObject_(stReg);
+
       return jsonResponse_({
         ok: true,
         apiVersion: BUFA_API_VERSION,
         action: 'submit_registration',
-        duplicate: dupReg,
-        fotoDriveId: reg.fotoDriveId || ''
+        duplicate: false,
+        regCode: regCode,
+        fotoDriveId: uploaded.fileId
       });
     }
 
-    // 3. MIGRASI FOTO KE DRIVE (bisa dipanggil 1-klik dari tombol Admin di Pengaturan)
+    // -------- E. OPERASI TERAUTENTIKASI STAFF (APPLY_OPS ATOMIC PER-PERUBAHAN) --------
+    if (action === 'apply_ops') {
+      var staffSess = verifyStaffSession_(String(payload.token || ''));
+      if (!staffSess) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, authExpired: true, error: 'Sesi sudah berakhir. Silakan masuk lagi.' });
+      }
+      var ops = Array.isArray(payload.ops) ? payload.ops : [];
+      if (ops.length === 0) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Tidak ada perubahan untuk disimpan.' });
+      }
+
+      lock.waitLock(25000);
+      locked = true;
+      var st = loadStateObject_(true); // Selalu bypass cache di dalam lock!
+      if (!st || !Array.isArray(st.students)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Database belum siap.' });
+      }
+      var actor = findUserById_(st, staffSess.userId);
+      if (!actor) {
+        revokeStaffSession_(String(payload.token || ''));
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, authExpired: true, error: 'Akun sudah tidak aktif.' });
+      }
+
+      ensureStateShape_(st);
+      var needsBackup = false;
+      var destructiveTypes = {
+        delete_student: true, delete_user: true, finance_reset: true,
+        import_state: true, clear_log: true, kas_delete: true
+      };
+      for (var k = 0; k < ops.length; k++) {
+        if (ops[k] && destructiveTypes[ops[k].type]) {
+          needsBackup = true;
+          break;
+        }
+      }
+      if (needsBackup) {
+        saveBackupSnapshot_(st, actor.nama + ' (' + ops.map(function(o) { return o && o.type; }).join(',') + ')');
+      }
+
+      var appliedOpIds = [];
+      var photoUpdates = { students: {}, pendingRegistrations: {} };
+      var actionPass = String(payload.actionPassword || '');
+
+      for (var oi = 0; oi < ops.length; oi++) {
+        var op = ops[oi];
+        if (!op || !op.type) continue;
+        var opId = String(op.opId || '');
+        if (opId && st._appliedOpIds.indexOf(opId) !== -1) {
+          appliedOpIds.push(opId);
+          continue; // Idempotent: sudah pernah dijalankan sebelumnya
+        }
+        var resOp = applySingleOp_(st, actor, op, actionPass, photoUpdates);
+        if (!resOp.ok) {
+          return jsonResponse_({
+            ok: false,
+            apiVersion: BUFA_API_VERSION,
+            error: resOp.error || 'Gagal menyimpan perubahan.',
+            authActionError: Boolean(resOp.authActionError),
+            failedOpId: opId
+          });
+        }
+        if (opId) {
+          st._appliedOpIds.unshift(opId);
+          if (st._appliedOpIds.length > 300) st._appliedOpIds = st._appliedOpIds.slice(0, 300);
+          appliedOpIds.push(opId);
+        }
+      }
+
+      st.apiVersion = BUFA_API_VERSION;
+      st._rev = (Number(st._rev) || 0) + 1;
+      saveStateObject_(st);
+
+      return jsonResponse_({
+        ok: true,
+        apiVersion: BUFA_API_VERSION,
+        rev: st._rev,
+        appliedOpIds: appliedOpIds,
+        photoUpdates: photoUpdates,
+        state: sanitizeStateForRole_(st, actor.role)
+      });
+    }
+
+    // -------- F. MIGRASI FOTO KE DRIVE (KHUSUS ADMIN) --------
     if (action === 'migrate_photos') {
-      var stateMig = loadStateObject_(false);
-      if (!stateMig || !Array.isArray(stateMig.students)) {
+      var admSess = verifyStaffSession_(String(payload.token || ''));
+      if (!admSess || admSess.role !== 'Admin') {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Hanya Admin yang dapat menjalankan migrasi foto.' });
+      }
+      lock.waitLock(25000);
+      locked = true;
+      var stMig = loadStateObject_(true);
+      if (!stMig || !Array.isArray(stMig.students)) {
         return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Database belum tersedia.' });
       }
-      var resMig = offloadBase64PhotosToDrive_(stateMig);
-      saveStateObject_(stateMig);
+      var resMig = offloadBase64PhotosToDrive_(stMig);
+      stMig._rev = (Number(stMig._rev) || 0) + 1;
+      saveStateObject_(stMig);
       return jsonResponse_({
         ok: true,
         apiVersion: BUFA_API_VERSION,
         action: 'migrate_photos',
         migratedCount: resMig.migratedCount,
-        totalBytesAfter: JSON.stringify(stateMig).length
+        totalBytesAfter: getUtf8ByteLength_(JSON.stringify(stMig))
       });
     }
 
-    // 4. AKSI KEUANGAN GOOGLE SHEETS (SPP & KAS — tetap 100% kompatibel!)
-    if (action === 'spp_paid') {
-      handleSppPaidSheet_(payload);
-      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION, action: 'spp_paid' });
-    }
-    if (action === 'kas_add') {
-      handleKasAddSheet_(payload);
-      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION, action: 'kas_add' });
-    }
-    if (action === 'kas_edit') {
-      handleKasEditSheet_(payload);
-      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION, action: 'kas_edit' });
-    }
-    if (action === 'kas_delete') {
-      handleKasDeleteSheet_(payload);
-      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION, action: 'kas_delete' });
-    }
-    if (action === 'finance_reset') {
-      handleFinanceResetSheet_();
-      return jsonResponse_({ ok: true, apiVersion: BUFA_API_VERSION, action: 'finance_reset' });
-    }
-
-    // 5. SIMPAN FULL STATE DARI APLIKASI ADMIN/PELATIH
-    if (payload && Array.isArray(payload.students)) {
-      // Gabungkan pendaftar/izin baru yang mungkin masuk detik sebelumnya agar tidak tertimpa
-      var existing = loadStateObject_(false);
-      if (existing && typeof existing === 'object') {
-        mergePendingItems_(payload, existing);
-      }
-
-      // Otomatis pindahkan foto base64 baru ke Google Drive HD (0% kompresi!)
-      var offload = offloadBase64PhotosToDrive_(payload);
-      payload.apiVersion = BUFA_API_VERSION;
-      saveStateObject_(payload);
-
-      return jsonResponse_({
-        ok: true,
-        apiVersion: BUFA_API_VERSION,
-        migratedPhotos: offload.migratedCount,
-        photoUpdates: offload.photoUpdates,
-        savedBytes: JSON.stringify(payload).length
-      });
-    }
-
-    return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Payload tidak dikenali.' });
+    // -------- G. TOLAK SEMUA POST TANPA AUTENTIKASI / PAYLOAD TAK DIKENAL --------
+    return jsonResponse_({
+      ok: false,
+      apiVersion: BUFA_API_VERSION,
+      authRequired: true,
+      error: 'Akses ditolak. Perbarui halaman dan masuk terlebih dahulu.'
+    });
   } catch (err) {
-    return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: String(err && err.message ? err.message : err) });
+    return jsonResponse_({
+      ok: false,
+      apiVersion: BUFA_API_VERSION,
+      error: 'Server sedang sibuk atau terjadi kesalahan. Coba kirim ulang sebentar lagi.'
+    });
   } finally {
-    try { lock.releaseLock(); } catch (e) {}
+    if (locked) {
+      try { lock.releaseLock(); } catch (e) {}
+    }
   }
+}
+
+/* =========================== ATOMIC OP EXECUTOR =========================== */
+function applySingleOp_(st, actor, op, actionPass, photoUpdates) {
+  var t = String(op.type || '');
+  var p = op.payload || {};
+  var role = actor.role || 'Pelatih';
+  var isAdminRole = role === 'Admin';
+  var isFinanceRole = role === 'Admin' || role === 'Kepala Sekolah';
+
+  // 1. Absensi (Pelatih / Kepsek / Admin)
+  if (t === 'set_attendance') {
+    var key = String(p.key || '');
+    var sid = String(p.studentId || '');
+    var val = String(p.value || '');
+    if (!key || !sid) return { ok: false, error: 'Data absensi tidak lengkap.' };
+    if (val && ['H', 'I', 'S', 'A'].indexOf(val) === -1) return { ok: false, error: 'Kode absensi tidak valid.' };
+    if (!st.attendance[key]) st.attendance[key] = {};
+    if (!st.attendanceMeta[key]) st.attendanceMeta[key] = {};
+    if (!val) {
+      delete st.attendance[key][sid];
+      delete st.attendanceMeta[key][sid];
+    } else {
+      st.attendance[key][sid] = val;
+      st.attendanceMeta[key][sid] = {
+        by: actor.nama,
+        at: getWitaShortTimestamp_()
+      };
+    }
+    var stObj = findStudentById_(st, sid);
+    prependActivityLog_(st, actor.nama, 'Absensi ' + (stObj ? stObj.nama : sid) + ' (' + key + '): ' + (val || 'Kosong'));
+    return { ok: true };
+  }
+
+  // 1b. Absensi Massal ("Tandai Hadir Semua")
+  if (t === 'set_attendance_bulk') {
+    var bKey = String(p.key || '');
+    var bIds = Array.isArray(p.studentIds) ? p.studentIds.map(String) : [];
+    var bVal = String(p.value || 'H');
+    if (!bKey || bIds.length === 0) return { ok: false, error: 'Data absensi massal tidak lengkap.' };
+    if (['H', 'I', 'S', 'A'].indexOf(bVal) === -1) return { ok: false, error: 'Kode absensi tidak valid.' };
+    if (!st.attendance[bKey]) st.attendance[bKey] = {};
+    if (!st.attendanceMeta[bKey]) st.attendanceMeta[bKey] = {};
+    var tsNow = getWitaShortTimestamp_();
+    bIds.forEach(function(id) {
+      st.attendance[bKey][id] = bVal;
+      st.attendanceMeta[bKey][id] = { by: actor.nama, at: tsNow };
+    });
+    prependActivityLog_(st, actor.nama, 'Tandai ' + bVal + ' massal (' + bIds.length + ' siswa) pada ' + bKey);
+    return { ok: true };
+  }
+
+  // 1c. Catatan Aktivitas Ringan
+  if (t === 'log_activity') {
+    var aText = String(p.text || '').trim().substring(0, 200);
+    if (aText) prependActivityLog_(st, actor.nama, aText);
+    return { ok: true };
+  }
+
+  // 2. Materi latihan sesi
+  if (t === 'set_session_topic') {
+    var tKey = String(p.key || '');
+    if (!tKey) return { ok: false, error: 'Sesi tidak valid.' };
+    st.sessionTopics[tKey] = String(p.topic || '').trim().substring(0, 200);
+    return { ok: true };
+  }
+
+  // 3. Nilai performa & catatan
+  if (t === 'set_performance') {
+    var pSid = String(p.studentId || '');
+    if (!pSid) return { ok: false, error: 'Siswa tidak ditemukan.' };
+    var cleanScores = sanitizePerfObj_(p.scores || {});
+    if (p.monthKey) {
+      var mKey = String(p.monthKey);
+      if (!st.performanceMonthly[pSid]) st.performanceMonthly[pSid] = {};
+      st.performanceMonthly[pSid][mKey] = cleanScores;
+    }
+    if (p.latestScores) {
+      st.performance[pSid] = sanitizePerfObj_(p.latestScores);
+    } else {
+      st.performance[pSid] = cleanScores;
+    }
+    var pSt = findStudentById_(st, pSid);
+    prependActivityLog_(st, actor.nama, 'Simpan nilai performa: ' + (pSt ? pSt.nama : pSid) + (p.monthKey ? ' (' + p.monthKey + ')' : ''));
+    return { ok: true };
+  }
+
+  // 4. Tambah / Edit Siswa (Admin / Kepsek)
+  if (t === 'upsert_student') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat mengubah data siswa.' };
+    var stuIn = p.student || {};
+    var sNama = String(stuIn.nama || '').trim().substring(0, 100);
+    if (!sNama) return { ok: false, error: 'Nama siswa wajib diisi.' };
+
+    var existingIdx = -1;
+    if (stuIn.id) {
+      for (var i = 0; i < st.students.length; i++) {
+        if (st.students[i] && st.students[i].id === stuIn.id) { existingIdx = i; break; }
+      }
+    }
+    var existingSt = existingIdx >= 0 ? st.students[existingIdx] : null;
+    var finalId = existingSt ? existingSt.id : (stuIn.id || ('s_' + Date.now() + '_' + randomHex_(3)));
+    var finalMemberNo = (existingSt && existingSt.memberNo) ? existingSt.memberNo : nextUniqueMemberNo_(st);
+
+    var fotoVal = existingSt ? (existingSt.foto || '') : '';
+    var fotoDriveId = existingSt ? (existingSt.fotoDriveId || '') : '';
+    var fotoDownloadUrl = existingSt ? (existingSt.fotoDownloadUrl || '') : '';
+
+    if (stuIn.foto === '') {
+      fotoVal = '';
+      fotoDriveId = '';
+      fotoDownloadUrl = '';
+    } else if (isBase64Image_(stuIn.foto)) {
+      var up = saveBase64PhotoToDrive_(stuIn.foto, 'siswa_' + finalMemberNo + '_' + sNama, stuIn.fotoMeta);
+      if (up) {
+        fotoVal = up.viewUrl;
+        fotoDriveId = up.fileId;
+        fotoDownloadUrl = up.downloadUrl;
+        photoUpdates.students[finalId] = { foto: fotoVal, fotoDriveId: fotoDriveId, fotoDownloadUrl: fotoDownloadUrl };
+      }
+    } else if (isAllowedPhotoUrl_(stuIn.foto)) {
+      fotoVal = stuIn.foto;
+      if (stuIn.fotoDriveId) fotoDriveId = String(stuIn.fotoDriveId);
+      if (stuIn.fotoDownloadUrl) fotoDownloadUrl = String(stuIn.fotoDownloadUrl);
+    }
+
+    var dobClean = String(stuIn.tglLahir || '').trim();
+    var kuClean = dobClean ? (computeKuServer_(dobClean) || String(stuIn.ku || 'KU-12')) : String(stuIn.ku || 'KU-12');
+    var merged = {
+      id: finalId,
+      memberNo: finalMemberNo,
+      nama: sNama,
+      tglLahir: dobClean,
+      ku: kuClean,
+      posisi: String(stuIn.posisi || 'Gelandang (Midfielder)').substring(0, 60),
+      no: Math.max(0, Math.min(999, Number(stuIn.no) || 0)),
+      alamat: String(stuIn.alamat || '').trim().substring(0, 200),
+      hpOrtu: String(stuIn.hpOrtu || '').trim().substring(0, 25),
+      hpSiswa: String(stuIn.hpSiswa || '').trim().substring(0, 25),
+      sppCustom: stuIn.sppCustom === '' || stuIn.sppCustom === undefined ? '' : Math.max(0, Number(stuIn.sppCustom) || 0),
+      lulus: existingSt ? Boolean(existingSt.lulus) : false,
+      tglLulus: existingSt && existingSt.tglLulus ? existingSt.tglLulus : undefined,
+      foto: fotoVal,
+      fotoDriveId: fotoDriveId,
+      fotoDownloadUrl: fotoDownloadUrl
+    };
+    if (!merged.tglLulus) delete merged.tglLulus;
+
+    if (existingIdx >= 0) {
+      st.students[existingIdx] = merged;
+      prependActivityLog_(st, actor.nama, 'Edit data siswa: ' + sNama);
+    } else {
+      st.students.push(merged);
+      prependActivityLog_(st, actor.nama, 'Tambah siswa baru: ' + sNama + ' (' + finalMemberNo + ')');
+    }
+    return { ok: true };
+  }
+
+  // 5. Hapus Siswa (Admin + Password Rahasia — bersihkan semua data terkait!)
+  if (t === 'delete_student') {
+    if (!isAdminRole) return { ok: false, error: 'Hanya Admin yang dapat menghapus siswa.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var delId = String(p.studentId || '');
+    var delSt = findStudentById_(st, delId);
+    if (!delSt) return { ok: true }; // sudah terhapus
+
+    st.students = st.students.filter(function(x) { return x && x.id !== delId; });
+    // Bersihkan data yatim di absensi, performa, SPP, dan skuad turnamen
+    Object.keys(st.attendance || {}).forEach(function(k) {
+      if (st.attendance[k]) delete st.attendance[k][delId];
+    });
+    Object.keys(st.attendanceMeta || {}).forEach(function(k) {
+      if (st.attendanceMeta[k]) delete st.attendanceMeta[k][delId];
+    });
+    if (st.performance) delete st.performance[delId];
+    if (st.performanceMonthly) delete st.performanceMonthly[delId];
+    Object.keys(st.sppPayments || {}).forEach(function(m) {
+      if (st.sppPayments[m]) delete st.sppPayments[m][delId];
+    });
+    (st.tournaments || []).forEach(function(trn) {
+      if (trn && Array.isArray(trn.squadIds)) {
+        trn.squadIds = trn.squadIds.filter(function(id) { return id !== delId; });
+      }
+      if (trn && trn.squadRoles) {
+        delete trn.squadRoles[delId];
+      }
+    });
+    prependActivityLog_(st, actor.nama, 'Hapus siswa: ' + delSt.nama + ' (' + (delSt.memberNo || '') + ')');
+    return { ok: true };
+  }
+
+  // 6. Luluskan / Batalkan Lulus Siswa (Admin / Kepsek)
+  if (t === 'graduate_student') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat mengubah status kelulusan.' };
+    var gSt = findStudentById_(st, String(p.studentId || ''));
+    if (!gSt) return { ok: false, error: 'Siswa tidak ditemukan.' };
+    gSt.lulus = Boolean(p.lulus);
+    if (gSt.lulus) {
+      gSt.tglLulus = String(p.tglLulus || getWitaYmd_());
+      prependActivityLog_(st, actor.nama, 'Luluskan siswa: ' + gSt.nama);
+    } else {
+      delete gSt.tglLulus;
+      prependActivityLog_(st, actor.nama, 'Batalkan kelulusan: ' + gSt.nama);
+    }
+    return { ok: true };
+  }
+
+  // 7. ACC Pendaftar Baru -> Siswa Aktif (Kode Member Urut Unik dari Server!)
+  if (t === 'approve_reg') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat meng-ACC pendaftar.' };
+    var regId = String(p.regId || '');
+    var regIdx = -1;
+    for (var ri = 0; ri < st.pendingRegistrations.length; ri++) {
+      if (st.pendingRegistrations[ri] && st.pendingRegistrations[ri].id === regId) { regIdx = ri; break; }
+    }
+    if (regIdx === -1) return { ok: true }; // sudah di-ACC sebelumnya
+    var reg = st.pendingRegistrations[regIdx];
+    var computedKu = reg.tglLahir ? (computeKuServer_(reg.tglLahir) || reg.ku || 'KU-12') : (reg.ku || 'KU-12');
+    var newStuId = String(p.studentId || ('s_' + Date.now() + '_' + randomHex_(3)));
+    var memberNo = nextUniqueMemberNo_(st);
+
+    var rFoto = isAllowedPhotoUrl_(reg.foto) ? reg.foto : '';
+    var rFotoDriveId = reg.fotoDriveId || '';
+    var rFotoDl = reg.fotoDownloadUrl || '';
+    if (isBase64Image_(reg.foto)) {
+      var upReg = saveBase64PhotoToDrive_(reg.foto, 'siswa_' + memberNo + '_' + (reg.nama || ''), reg.fotoMeta);
+      if (upReg) {
+        rFoto = upReg.viewUrl;
+        rFotoDriveId = upReg.fileId;
+        rFotoDl = upReg.downloadUrl;
+      }
+    }
+
+    st.students.push({
+      id: newStuId,
+      memberNo: memberNo,
+      nama: String(reg.nama || '').trim().substring(0, 100),
+      tglLahir: String(reg.tglLahir || '').trim(),
+      ku: computedKu,
+      posisi: String(reg.posisi || 'Gelandang (Midfielder)').substring(0, 60),
+      no: Math.max(1, Math.min(99, Number(p.jerseyNo) || 10)),
+      alamat: String(p.address || reg.alamat || '').trim().substring(0, 200),
+      hpOrtu: String(reg.hpOrtu || '').trim().substring(0, 25),
+      hpSiswa: String(reg.hpSiswa || '').trim().substring(0, 25),
+      sppCustom: '',
+      foto: rFoto,
+      fotoMeta: reg.fotoMeta || null,
+      fotoDriveId: rFotoDriveId,
+      fotoDownloadUrl: rFotoDl
+    });
+    st.pendingRegistrations.splice(regIdx, 1);
+    st.handledRegistrationIds.unshift(reg.id);
+    if (st.handledRegistrationIds.length > 200) st.handledRegistrationIds = st.handledRegistrationIds.slice(0, 200);
+    prependActivityLog_(st, actor.nama, 'ACC pendaftar baru: ' + reg.nama + ' (' + computedKu + ' • ' + memberNo + ')');
+    return { ok: true };
+  }
+
+  // 8. Tolak / Hapus Pendaftar (Admin/Kepsek + Password Rahasia)
+  if (t === 'reject_reg') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat menolak pendaftar.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var rjId = String(p.regId || '');
+    var rjIdx = -1;
+    for (var j = 0; j < st.pendingRegistrations.length; j++) {
+      if (st.pendingRegistrations[j] && st.pendingRegistrations[j].id === rjId) { rjIdx = j; break; }
+    }
+    if (rjIdx === -1) return { ok: true };
+    var rjReg = st.pendingRegistrations[rjIdx];
+    st.pendingRegistrations.splice(rjIdx, 1);
+    st.handledRegistrationIds.unshift(rjReg.id);
+    if (st.handledRegistrationIds.length > 200) st.handledRegistrationIds = st.handledRegistrationIds.slice(0, 200);
+    prependActivityLog_(st, actor.nama, 'Tolak pendaftar online: ' + (rjReg.nama || rjId));
+    return { ok: true };
+  }
+
+  // 9. ACC Pengajuan Izin -> Absensi (Semua Staff)
+  if (t === 'approve_leave') {
+    var lId = String(p.reqId || '');
+    var lReq = null;
+    for (var li = 0; li < st.leaveRequests.length; li++) {
+      if (st.leaveRequests[li] && st.leaveRequests[li].id === lId) { lReq = st.leaveRequests[li]; break; }
+    }
+    if (!lReq) return { ok: true };
+    var lStu = findStudentById_(st, lReq.studentId) || findStudentByCode_(st, lReq.memberNo);
+    if (!lStu) return { ok: false, error: 'Data siswa untuk izin ini tidak ditemukan.' };
+    var w = Math.max(1, Math.min(24, Number(p.weekNum) || 1));
+    var s = Math.max(1, Math.min(3, Number(p.sessionNum) || 1));
+    var aKey = 'W' + w + '-S' + s;
+    var code = lReq.type === 'S' ? 'S' : 'I';
+    if (!st.attendance[aKey]) st.attendance[aKey] = {};
+    if (!st.attendanceMeta[aKey]) st.attendanceMeta[aKey] = {};
+    st.attendance[aKey][lStu.id] = code;
+    st.attendanceMeta[aKey][lStu.id] = { by: actor.nama, at: getWitaShortTimestamp_() };
+    lReq.status = 'approved';
+    lReq.approvedWeek = w;
+    lReq.approvedSession = s;
+    lReq.approvedBy = actor.nama;
+    lReq.approvedAt = new Date().toISOString();
+    prependActivityLog_(st, actor.nama, 'ACC ' + (code === 'S' ? 'Sakit' : 'Izin') + ': ' + lStu.nama + ' -> M' + w + '-S' + s);
+    return { ok: true };
+  }
+
+  // 10. Hapus Pengajuan Izin (Staff + Password Rahasia)
+  if (t === 'reject_leave') {
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var dlId = String(p.reqId || '');
+    var dlIdx = -1;
+    for (var dli = 0; dli < st.leaveRequests.length; dli++) {
+      if (st.leaveRequests[dli] && st.leaveRequests[dli].id === dlId) { dlIdx = dli; break; }
+    }
+    if (dlIdx === -1) return { ok: true };
+    var dlReq = st.leaveRequests[dlIdx];
+    st.leaveRequests.splice(dlIdx, 1);
+    st.handledLeaveIds.unshift(dlReq.id);
+    if (st.handledLeaveIds.length > 200) st.handledLeaveIds = st.handledLeaveIds.slice(0, 200);
+    prependActivityLog_(st, actor.nama, 'Hapus pengajuan izin: ' + (dlReq.nama || dlId));
+    return { ok: true };
+  }
+
+  // 11. Tambah / Edit Turnamen & Sparing (Semua Staff)
+  if (t === 'upsert_tournament') {
+    var trnIn = p.tournament || {};
+    var trnTitle = String(trnIn.title || '').trim().substring(0, 120);
+    if (!trnTitle) return { ok: false, error: 'Judul turnamen/sparing wajib diisi.' };
+    var trnId = String(trnIn.id || ('trn_' + Date.now() + '_' + randomHex_(3)));
+    var squadIds = Array.isArray(trnIn.squadIds) ? trnIn.squadIds.map(String) : [];
+    var squadRoles = {};
+    if (trnIn.squadRoles && typeof trnIn.squadRoles === 'object') {
+      squadIds.forEach(function(id) {
+        squadRoles[id] = trnIn.squadRoles[id] === 'cadangan' ? 'cadangan' : 'inti';
+      });
+    }
+    var cleanTrn = {
+      id: trnId,
+      type: trnIn.type === 'Sparing' ? 'Sparing' : 'Turnamen',
+      title: trnTitle,
+      ku: String(trnIn.ku || 'ALL').substring(0, 16),
+      date: String(trnIn.date || '').trim(),
+      time: String(trnIn.time || '').trim().substring(0, 40),
+      location: String(trnIn.location || '').trim().substring(0, 160),
+      notes: String(trnIn.notes || '').trim().substring(0, 400),
+      squadIds: squadIds,
+      squadRoles: squadRoles,
+      updatedAt: new Date().toISOString()
+    };
+    var trnIdx = -1;
+    for (var ti = 0; ti < st.tournaments.length; ti++) {
+      if (st.tournaments[ti] && st.tournaments[ti].id === trnId) { trnIdx = ti; break; }
+    }
+    if (trnIdx >= 0) {
+      cleanTrn.createdAt = st.tournaments[trnIdx].createdAt || cleanTrn.updatedAt;
+      st.tournaments[trnIdx] = cleanTrn;
+      prependActivityLog_(st, actor.nama, 'Perbarui ' + cleanTrn.type + ': ' + cleanTrn.title);
+    } else {
+      cleanTrn.createdAt = cleanTrn.updatedAt;
+      st.tournaments.unshift(cleanTrn);
+      prependActivityLog_(st, actor.nama, 'Buat ' + cleanTrn.type + ': ' + cleanTrn.title + ' (' + cleanTrn.ku + ' • ' + squadIds.length + ' pemain)');
+    }
+    return { ok: true };
+  }
+
+  // 12. Hapus Turnamen (Staff + Password Rahasia)
+  if (t === 'delete_tournament') {
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var dtId = String(p.trnId || '');
+    var foundTrn = null;
+    st.tournaments = st.tournaments.filter(function(x) {
+      if (x && x.id === dtId) { foundTrn = x; return false; }
+      return true;
+    });
+    if (foundTrn) prependActivityLog_(st, actor.nama, 'Hapus jadwal ' + (foundTrn.type || 'Turnamen') + ': ' + foundTrn.title);
+    return { ok: true };
+  }
+
+  // 13. Ubah Status SPP (Admin/Kepsek + Password Rahasia + Sinkron Sheet SPP)
+  if (t === 'spp_toggle') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat mengubah status SPP.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var ym = String(p.monthKey || '');
+    var spSid = String(p.studentId || '');
+    if (!ym || !spSid) return { ok: false, error: 'Data SPP tidak lengkap.' };
+    if (!st.sppPayments[ym]) st.sppPayments[ym] = {};
+    var spSt = findStudentById_(st, spSid);
+    var paidNow = Boolean(p.paid);
+    var nom = Math.max(0, Number(p.nominal) || 0);
+    var tgl = String(p.tanggal || getWitaYmd_());
+    var wkt = String(p.waktu || getWitaTime_());
+    if (paidNow) {
+      st.sppPayments[ym][spSid] = {
+        paid: true,
+        date: tgl,
+        time: wkt,
+        amount: nom,
+        recordedBy: actor.nama
+      };
+    } else {
+      delete st.sppPayments[ym][spSid];
+    }
+    var statusLabel = paidNow ? 'Lunas' : 'Batal Lunas';
+    handleSppPaidSheet_({
+      tanggal: tgl,
+      waktu: wkt,
+      bulan: ym,
+      bulanLabel: p.bulanLabel || ym,
+      namaSiswa: spSt ? spSt.nama : (p.namaSiswa || ''),
+      ku: spSt ? (computeKuServer_(spSt.tglLahir) || spSt.ku || '') : (p.ku || ''),
+      nominal: nom,
+      status: statusLabel,
+      dicatatOleh: actor.nama
+    });
+    prependActivityLog_(st, actor.nama, 'SPP ' + (p.bulanLabel || ym) + ' ' + (spSt ? spSt.nama : spSid) + ': ' + statusLabel);
+    return { ok: true };
+  }
+
+  // 14. Buku Kas (Tambah / Edit / Hapus)
+  if (t === 'kas_add' || t === 'kas_edit') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat mencatat kas.' };
+    var tx = p.tx || {};
+    var kId = String(tx.id || ('kas_' + Date.now()));
+    var cleanTx = {
+      id: kId,
+      type: tx.type === 'Pengeluaran' ? 'Pengeluaran' : 'Pemasukan',
+      date: String(tx.date || getWitaYmd_()),
+      time: String(tx.time || getWitaTime_()),
+      category: String(tx.category || 'Lainnya').substring(0, 60),
+      amount: Math.max(0, Number(tx.amount) || 0),
+      note: String(tx.note || '').trim().substring(0, 200),
+      recordedBy: actor.nama
+    };
+    if (!cleanTx.amount || !cleanTx.note) return { ok: false, error: 'Nominal dan keterangan kas wajib diisi.' };
+    var kIdx = -1;
+    for (var ki = 0; ki < st.kasTransactions.length; ki++) {
+      if (st.kasTransactions[ki] && st.kasTransactions[ki].id === kId) { kIdx = ki; break; }
+    }
+    if (kIdx >= 0) {
+      st.kasTransactions[kIdx] = cleanTx;
+      handleKasEditSheet_({
+        id: cleanTx.id, tanggal: cleanTx.date, waktu: cleanTx.time, jenis: cleanTx.type,
+        kategori: cleanTx.category, keterangan: cleanTx.note, nominal: cleanTx.amount, dicatatOleh: actor.nama
+      });
+      prependActivityLog_(st, actor.nama, 'Edit Kas (' + cleanTx.type + '): ' + cleanTx.note);
+    } else {
+      st.kasTransactions.push(cleanTx);
+      handleKasAddSheet_({
+        id: cleanTx.id, tanggal: cleanTx.date, waktu: cleanTx.time, jenis: cleanTx.type,
+        kategori: cleanTx.category, keterangan: cleanTx.note, nominal: cleanTx.amount, dicatatOleh: actor.nama
+      });
+      prependActivityLog_(st, actor.nama, 'Kas ' + cleanTx.type + ': ' + cleanTx.note);
+    }
+    return { ok: true };
+  }
+
+  if (t === 'kas_delete') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat menghapus kas.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var delKasId = String(p.id || '');
+    var delTx = null;
+    st.kasTransactions = st.kasTransactions.filter(function(x) {
+      if (x && x.id === delKasId) { delTx = x; return false; }
+      return true;
+    });
+    handleKasDeleteSheet_({ id: delKasId });
+    if (delTx) prependActivityLog_(st, actor.nama, 'Hapus Kas: ' + delTx.note);
+    return { ok: true };
+  }
+
+  // 15. Reset Keuangan (Admin + Password Rahasia)
+  if (t === 'finance_reset') {
+    if (!isAdminRole) return { ok: false, error: 'Hanya Admin yang dapat mereset keuangan.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    st.sppPayments = {};
+    st.kasTransactions = [];
+    handleFinanceResetSheet_();
+    prependActivityLog_(st, actor.nama, 'Reset semua data keuangan (SPP & Kas) ke Rp 0');
+    return { ok: true };
+  }
+
+  // 16. Pengaturan Umum (Admin)
+  if (t === 'save_settings') {
+    if (!isAdminRole) return { ok: false, error: 'Hanya Admin yang dapat mengubah pengaturan.' };
+    var setIn = p.settings || {};
+    var allowedKeys = ['academyName', 'semesterName', 'semesterStartDate', 'defaultCoach', 'sppAmount', 'adminWaPhone', 'bankName', 'bankAccount', 'bankOwner', 'syncUrl', 'sessionDays'];
+    allowedKeys.forEach(function(k) {
+      if (setIn[k] !== undefined) st.settings[k] = setIn[k];
+    });
+    prependActivityLog_(st, actor.nama, 'Perbarui pengaturan akademi');
+    return { ok: true };
+  }
+
+  // 17. Manajemen User (Admin — PIN di-hash di server!)
+  if (t === 'add_user') {
+    if (!isAdminRole) return { ok: false, error: 'Hanya Admin yang dapat menambah akun.' };
+    var uNama = String(p.nama || '').trim().substring(0, 80);
+    var uName = String(p.username || '').trim().toLowerCase().replace(/\s+/g, '').substring(0, 40);
+    var uPin = String(p.pin || '').trim();
+    var uRole = (p.role === 'Admin' || p.role === 'Kepala Sekolah') ? p.role : 'Pelatih';
+    if (!uNama || !uName || uPin.length < 4) return { ok: false, error: 'Nama, username, dan PIN (min. 4 karakter) wajib diisi.' };
+    if (st.users.some(function(u) { return u && String(u.username || '').toLowerCase() === uName; })) {
+      return { ok: false, error: 'Username sudah dipakai, pilih yang lain.' };
+    }
+    var salt = randomHex_(12);
+    st.users.push({
+      id: 'u_' + Date.now() + '_' + randomHex_(3),
+      nama: uNama,
+      username: uName,
+      role: uRole,
+      pinSalt: salt,
+      pinHash: sha256Hex_(salt + ':' + uPin)
+    });
+    prependActivityLog_(st, actor.nama, 'Tambah user ' + uRole + ': ' + uNama + ' (' + uName + ')');
+    return { ok: true };
+  }
+
+  if (t === 'reset_user_pin') {
+    if (!isAdminRole) return { ok: false, error: 'Hanya Admin yang dapat mengganti PIN.' };
+    var targetU = findUserById_(st, String(p.userId || ''));
+    var nextPin = String(p.newPin || '').trim();
+    if (!targetU) return { ok: false, error: 'Akun tidak ditemukan.' };
+    if (nextPin.length < 4) return { ok: false, error: 'PIN baru minimal 4 karakter.' };
+    var newSalt = randomHex_(12);
+    targetU.pinSalt = newSalt;
+    targetU.pinHash = sha256Hex_(newSalt + ':' + nextPin);
+    delete targetU.pin;
+    revokeSessionsForUser_(targetU.id);
+    prependActivityLog_(st, actor.nama, 'Ganti PIN user: ' + targetU.username);
+    return { ok: true };
+  }
+
+  if (t === 'delete_user') {
+    if (!isAdminRole) return { ok: false, error: 'Hanya Admin yang dapat menghapus akun.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var delUid = String(p.userId || '');
+    if (delUid === actor.id) return { ok: false, error: 'Tidak bisa menghapus akun yang sedang dipakai.' };
+    var delU = findUserById_(st, delUid);
+    if (!delU) return { ok: true };
+    var adminCnt = st.users.filter(function(u) { return u && u.role === 'Admin'; }).length;
+    if (delU.role === 'Admin' && adminCnt <= 1) return { ok: false, error: 'Minimal harus ada 1 akun Admin.' };
+    st.users = st.users.filter(function(u) { return u && u.id !== delUid; });
+    revokeSessionsForUser_(delUid);
+    prependActivityLog_(st, actor.nama, 'Hapus akun: ' + delU.nama + ' (' + delU.username + ')');
+    return { ok: true };
+  }
+
+  // 18. Bersihkan Riwayat (Admin + Password Rahasia)
+  if (t === 'clear_log') {
+    if (!isAdminRole) return { ok: false, error: 'Hanya Admin yang dapat membersihkan riwayat.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    st.activityLog = [];
+    prependActivityLog_(st, actor.nama, 'Riwayat perubahan dibersihkan oleh Admin');
+    return { ok: true };
+  }
+
+  // 19. Impor Backup JSON (Admin + Password Rahasia + Backup Otomatis)
+  if (t === 'import_state') {
+    if (!isAdminRole) return { ok: false, error: 'Hanya Admin yang dapat mengimpor backup.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var imp = p.state;
+    if (!imp || !Array.isArray(imp.students)) return { ok: false, error: 'File backup tidak valid.' };
+    // Jaga akun yang ada jika file backup tidak membawa user/hash valid
+    var preservedUsers = st.users;
+    var preservedSyncUrl = (st.settings && st.settings.syncUrl) || '';
+    Object.keys(st).forEach(function(k) { delete st[k]; });
+    Object.keys(imp).forEach(function(k) { st[k] = imp[k]; });
+    ensureStateShape_(st);
+    if (!Array.isArray(st.users) || st.users.length === 0) {
+      st.users = preservedUsers;
+    } else {
+      // Pastikan user tanpa pinHash maupun pin mendapat hash dari preservedUsers bila cocok
+      st.users.forEach(function(u) {
+        if (u && !u.pinHash && !u.pin) {
+          var prev = preservedUsers.filter(function(pu) { return pu && pu.id === u.id; })[0];
+          if (prev && prev.pinHash) {
+            u.pinSalt = prev.pinSalt;
+            u.pinHash = prev.pinHash;
+          }
+        }
+      });
+      migratePlaintextPins_(st);
+    }
+    if (preservedSyncUrl && (!st.settings.syncUrl || !String(st.settings.syncUrl).trim())) {
+      st.settings.syncUrl = preservedSyncUrl;
+    }
+    offloadBase64PhotosToDrive_(st);
+    ensureMemberSequence_(st);
+    prependActivityLog_(st, actor.nama, 'Pulihkan data dari file backup JSON');
+    return { ok: true };
+  }
+
+  return { ok: false, error: 'Operasi tidak dikenal: ' + t };
+}
+
+/* =========================== AUTHORIZED PHOTO ENDPOINT =========================== */
+function handleAuthorizedPhotoFetch_(fileId, token) {
+  if (!fileId || !/^[a-zA-Z0-9_-]{10,80}$/.test(fileId)) {
+    return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'ID foto tidak valid.' });
+  }
+  if (!token) {
+    return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, authRequired: true, error: 'Silakan masuk terlebih dahulu.' });
+  }
+  var staffSess = verifyStaffSession_(token);
+  if (!staffSess) {
+    var pSess = verifyPortalSession_(token);
+    if (!pSess) {
+      return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, authRequired: true, error: 'Sesi foto tidak valid.' });
+    }
+    // Portal siswa hanya boleh mengunduh foto miliknya sendiri
+    var stCheck = loadStateObject_(false);
+    var ownSt = stCheck ? findActiveStudentById_(stCheck, pSess.studentId) : null;
+    if (!ownSt || ownSt.fotoDriveId !== fileId) {
+      return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Akses foto tidak diizinkan.' });
+    }
+  }
+
+  var file = DriveApp.getFileById(fileId);
+  if (!isFileInPhotoFolder_(file)) {
+    return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'File tidak berada di folder foto akademi.' });
+  }
+  var blob = file.getBlob();
+  var mimeType = String(blob.getContentType() || '');
+  if (mimeType.indexOf('image/') !== 0) {
+    return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'File bukan gambar.' });
+  }
+  var b64 = Utilities.base64Encode(blob.getBytes());
+  return jsonResponse_({
+    ok: true,
+    apiVersion: BUFA_API_VERSION,
+    id: fileId,
+    fileName: file.getName(),
+    mimeType: mimeType,
+    dataUrl: 'data:' + mimeType + ';base64,' + b64
+  });
+}
+
+function isFileInPhotoFolder_(file) {
+  try {
+    var targetFolder = getOrCreatePhotoFolder_();
+    var targetId = targetFolder.getId();
+    var parents = file.getParents();
+    while (parents.hasNext()) {
+      if (parents.next().getId() === targetId) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+/* =========================== PORTAL RESPONSE BUILDER =========================== */
+function buildPortalResponse_(stateObj, student, portalToken) {
+  var allStudents = Array.isArray(stateObj.students) ? stateObj.students : [];
+  var stuMap = {};
+  allStudents.forEach(function(s) {
+    if (s && s.id) {
+      stuMap[s.id] = {
+        id: s.id,
+        nama: s.nama || '',
+        no: s.no || '',
+        ku: computeKuServer_(s.tglLahir) || s.ku || 'KU-12',
+        posisi: s.posisi || ''
+      };
+    }
+  });
+
+  var safeTournaments = (Array.isArray(stateObj.tournaments) ? stateObj.tournaments : []).map(function(trn) {
+    var sqIds = Array.isArray(trn.squadIds) ? trn.squadIds : [];
+    var roles = (trn.squadRoles && typeof trn.squadRoles === 'object') ? trn.squadRoles : {};
+    var squad = [];
+    sqIds.forEach(function(id) {
+      if (stuMap[id]) {
+        squad.push({
+          id: stuMap[id].id,
+          nama: stuMap[id].nama,
+          no: stuMap[id].no,
+          ku: stuMap[id].ku,
+          posisi: stuMap[id].posisi,
+          role: roles[id] === 'cadangan' ? 'cadangan' : 'inti'
+        });
+      }
+    });
+    return {
+      id: trn.id,
+      type: trn.type || 'Turnamen',
+      title: trn.title || '',
+      ku: trn.ku || 'ALL',
+      date: trn.date || '',
+      time: trn.time || '',
+      location: trn.location || '',
+      notes: trn.notes || '',
+      squad: squad
+    };
+  });
+
+  var myLeaves = (Array.isArray(stateObj.leaveRequests) ? stateObj.leaveRequests : [])
+    .filter(function(r) { return r && r.studentId === student.id; })
+    .slice(0, 10)
+    .map(function(r) {
+      return {
+        id: r.id,
+        leaveCode: r.leaveCode || '',
+        type: r.type || 'I',
+        typeLabel: r.typeLabel || (r.type === 'S' ? 'Sakit' : 'Izin'),
+        date: r.date || '',
+        sessionIndex: r.sessionIndex || 1,
+        sessionDay: r.sessionDay || '',
+        reason: r.reason || '',
+        status: r.status || 'pending',
+        approvedWeek: r.approvedWeek || null,
+        approvedSession: r.approvedSession || null,
+        submittedAt: r.submittedAt || ''
+      };
+    });
+
+  var stSet = stateObj.settings || {};
+  return {
+    ok: true,
+    apiVersion: BUFA_API_VERSION,
+    portalToken: portalToken,
+    student: {
+      id: student.id,
+      nama: student.nama || '',
+      no: student.no || '',
+      memberNo: student.memberNo || '',
+      ku: computeKuServer_(student.tglLahir) || student.ku || 'KU-12',
+      posisi: student.posisi || '',
+      foto: isAllowedPhotoUrl_(student.foto) ? student.foto : '',
+      fotoDriveId: student.fotoDriveId || ''
+    },
+    settings: {
+      academyName: stSet.academyName || 'Badung United Football Academy',
+      adminWaPhone: stSet.adminWaPhone || '62895386867457',
+      sessionDays: Array.isArray(stSet.sessionDays) && stSet.sessionDays.length === 3
+        ? stSet.sessionDays
+        : ['Selasa', 'Kamis', 'Sabtu']
+    },
+    tournaments: safeTournaments,
+    myLeaves: myLeaves
+  };
+}
+
+/* =========================== SECURITY, HASHING & SESSIONS =========================== */
+function sha256Hex_(text) {
+  var raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ''), Utilities.Charset.UTF_8);
+  var hex = '';
+  for (var i = 0; i < raw.length; i++) {
+    var b = (raw[i] + 256) % 256;
+    hex += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return hex;
+}
+
+function randomHex_(byteLen) {
+  var seed = Utilities.getUuid() + ':' + Date.now() + ':' + Math.random();
+  return sha256Hex_(seed).substring(0, (byteLen || 16) * 2);
+}
+
+function verifyActionGuardPassword_(plainPassword) {
+  var trimmed = String(plainPassword || '').trim();
+  if (!trimmed) return false;
+  var customHash = '';
+  try {
+    customHash = PropertiesService.getScriptProperties().getProperty('ADMIN_ACTION_HASH') || '';
+  } catch (e) {}
+  var expected = customHash || DEFAULT_ACTION_GUARD_HASH;
+  return sha256Hex_(ACTION_GUARD_SALT + trimmed) === expected;
+}
+
+function migratePlaintextPins_(stateObj) {
+  if (!stateObj || !Array.isArray(stateObj.users)) return 0;
+  var count = 0;
+  stateObj.users.forEach(function(u) {
+    if (u && u.pin !== undefined && u.pin !== null && String(u.pin).trim() !== '') {
+      if (!u.pinHash) {
+        var salt = randomHex_(12);
+        u.pinSalt = salt;
+        u.pinHash = sha256Hex_(salt + ':' + String(u.pin).trim());
+      }
+      delete u.pin;
+      count++;
+    }
+  });
+  return count;
+}
+
+function verifyUserPin_(userObj, plainPin) {
+  if (!userObj) return false;
+  var p = String(plainPin || '').trim();
+  if (userObj.pinHash && userObj.pinSalt) {
+    return sha256Hex_(userObj.pinSalt + ':' + p) === userObj.pinHash;
+  }
+  if (userObj.pin !== undefined && userObj.pin !== null) {
+    return String(userObj.pin).trim() === p;
+  }
+  return false;
+}
+
+function sanitizeUser_(u) {
+  if (!u) return null;
+  return {
+    id: u.id,
+    nama: u.nama || '',
+    username: u.username || '',
+    role: u.role || 'Pelatih'
+  };
+}
+
+function sanitizeStateForRole_(stateObj, role) {
+  var copy = JSON.parse(JSON.stringify(stateObj));
+  copy.apiVersion = BUFA_API_VERSION;
+  // JANGAN PERNAH kirim pin / pinHash / pinSalt ke browser!
+  copy.users = (Array.isArray(copy.users) ? copy.users : []).map(sanitizeUser_);
+  delete copy._appliedOpIds;
+  // Minimisasi data keuangan untuk role Pelatih
+  if (role !== 'Admin' && role !== 'Kepala Sekolah') {
+    copy.sppPayments = {};
+    copy.kasTransactions = [];
+    if (copy.settings) {
+      delete copy.settings.bankName;
+      delete copy.settings.bankAccount;
+      delete copy.settings.bankOwner;
+    }
+  }
+  return copy;
+}
+
+function loadSessionMap_(propKey) {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(propKey);
+    if (raw) {
+      var map = JSON.parse(raw);
+      if (map && typeof map === 'object') return map;
+    }
+  } catch (e) {}
+  return {};
+}
+
+function saveSessionMap_(propKey, map, maxEntries) {
+  var now = Date.now();
+  var entries = [];
+  Object.keys(map).forEach(function(tok) {
+    var s = map[tok];
+    if (s && s.exp > now) entries.push({ tok: tok, s: s });
+  });
+  entries.sort(function(a, b) { return (b.s.iat || 0) - (a.s.iat || 0); });
+  if (entries.length > maxEntries) entries = entries.slice(0, maxEntries);
+  var pruned = {};
+  entries.forEach(function(e) { pruned[e.tok] = e.s; });
+  try {
+    PropertiesService.getScriptProperties().setProperty(propKey, JSON.stringify(pruned));
+  } catch (e) {}
+}
+
+function createStaffSession_(user) {
+  var token = 'st_' + randomHex_(24);
+  var now = Date.now();
+  var sess = { userId: user.id, username: user.username, nama: user.nama, role: user.role, iat: now, exp: now + SESSION_TTL_MS };
+  var map = loadSessionMap_('BUFA_SESSIONS_V3');
+  map[token] = sess;
+  saveSessionMap_('BUFA_SESSIONS_V3', map, MAX_STAFF_SESSIONS);
+  try { CacheService.getScriptCache().put('sess_' + token, JSON.stringify(sess), 21600); } catch (e) {}
+  return token;
+}
+
+function verifyStaffSession_(token) {
+  if (!token || token.indexOf('st_') !== 0) return null;
+  var now = Date.now();
+  try {
+    var cached = CacheService.getScriptCache().get('sess_' + token);
+    if (cached) {
+      var parsed = JSON.parse(cached);
+      if (parsed && parsed.exp > now) return parsed;
+    }
+  } catch (e) {}
+  var map = loadSessionMap_('BUFA_SESSIONS_V3');
+  var s = map[token];
+  if (s && s.exp > now) {
+    try { CacheService.getScriptCache().put('sess_' + token, JSON.stringify(s), 21600); } catch (e) {}
+    return s;
+  }
+  return null;
+}
+
+function revokeStaffSession_(token) {
+  if (!token) return;
+  try { CacheService.getScriptCache().remove('sess_' + token); } catch (e) {}
+  var map = loadSessionMap_('BUFA_SESSIONS_V3');
+  if (map[token]) {
+    delete map[token];
+    saveSessionMap_('BUFA_SESSIONS_V3', map, MAX_STAFF_SESSIONS);
+  }
+}
+
+function revokeSessionsForUser_(userId) {
+  var map = loadSessionMap_('BUFA_SESSIONS_V3');
+  var changed = false;
+  Object.keys(map).forEach(function(tok) {
+    if (map[tok] && map[tok].userId === userId) {
+      try { CacheService.getScriptCache().remove('sess_' + tok); } catch (e) {}
+      delete map[tok];
+      changed = true;
+    }
+  });
+  if (changed) saveSessionMap_('BUFA_SESSIONS_V3', map, MAX_STAFF_SESSIONS);
+}
+
+function createPortalSession_(studentId) {
+  var token = 'pt_' + randomHex_(24);
+  var now = Date.now();
+  var sess = { studentId: studentId, iat: now, exp: now + PORTAL_SESSION_TTL_MS };
+  var map = loadSessionMap_('BUFA_PORTAL_V3');
+  map[token] = sess;
+  saveSessionMap_('BUFA_PORTAL_V3', map, MAX_PORTAL_SESSIONS);
+  try { CacheService.getScriptCache().put('psess_' + token, JSON.stringify(sess), 21600); } catch (e) {}
+  return token;
+}
+
+function verifyPortalSession_(token) {
+  if (!token || token.indexOf('pt_') !== 0) return null;
+  var now = Date.now();
+  try {
+    var cached = CacheService.getScriptCache().get('psess_' + token);
+    if (cached) {
+      var parsed = JSON.parse(cached);
+      if (parsed && parsed.exp > now) return parsed;
+    }
+  } catch (e) {}
+  var map = loadSessionMap_('BUFA_PORTAL_V3');
+  var s = map[token];
+  if (s && s.exp > now) {
+    try { CacheService.getScriptCache().put('psess_' + token, JSON.stringify(s), 21600); } catch (e) {}
+    return s;
+  }
+  return null;
+}
+
+function revokePortalSession_(token) {
+  if (!token) return;
+  try { CacheService.getScriptCache().remove('psess_' + token); } catch (e) {}
+  var map = loadSessionMap_('BUFA_PORTAL_V3');
+  if (map[token]) {
+    delete map[token];
+    saveSessionMap_('BUFA_PORTAL_V3', map, MAX_PORTAL_SESSIONS);
+  }
+}
+
+/* =========================== RATE LIMITING =========================== */
+function isRateLimited_(key, maxHits, ttlSec) {
+  try {
+    var v = Number(CacheService.getScriptCache().get('rl_' + key) || 0);
+    return v >= maxHits;
+  } catch (e) {
+    return false;
+  }
+}
+
+function recordRateLimitHit_(key, ttlSec) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var v = Number(cache.get('rl_' + key) || 0) + 1;
+    cache.put('rl_' + key, String(v), ttlSec || 600);
+  } catch (e) {}
+}
+
+function clearRateLimit_(key) {
+  try { CacheService.getScriptCache().remove('rl_' + key); } catch (e) {}
 }
 
 /* =========================== GOOGLE DRIVE HD PHOTO ENGINE =========================== */
 function isBase64Image_(str) {
-  return typeof str === 'string' && str.indexOf('data:image/') === 0 && str.indexOf(';base64,') > 10;
+  return typeof str === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/.test(str);
+}
+
+function isAllowedPhotoUrl_(str) {
+  return typeof str === 'string' && (
+    str.indexOf('https://lh3.googleusercontent.com/') === 0 ||
+    str.indexOf('https://drive.google.com/') === 0
+  );
+}
+
+function sanitizeFotoMeta_(meta) {
+  if (!meta || typeof meta !== 'object') return null;
+  return {
+    fileName: String(meta.fileName || '').substring(0, 120),
+    fileType: String(meta.fileType || '').substring(0, 40),
+    width: Number(meta.width) || 0,
+    height: Number(meta.height) || 0,
+    sizeBytes: Number(meta.sizeBytes) || 0
+  };
 }
 
 function getOrCreatePhotoFolder_() {
   var iter = DriveApp.getFoldersByName(DRIVE_FOLDER_NAME);
-  if (iter.hasNext()) {
-    return iter.next();
-  }
-  var folder = DriveApp.createFolder(DRIVE_FOLDER_NAME);
-  return folder;
+  if (iter.hasNext()) return iter.next();
+  return DriveApp.createFolder(DRIVE_FOLDER_NAME);
 }
 
 function saveBase64PhotoToDrive_(dataUrl, baseLabel, meta) {
@@ -322,7 +1639,9 @@ function saveBase64PhotoToDrive_(dataUrl, baseLabel, meta) {
     var header = dataUrl.substring(0, commaIdx);
     var b64 = dataUrl.substring(commaIdx + 1);
     var mimeMatch = header.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64$/);
-    var mimeType = (meta && meta.fileType) || (mimeMatch ? mimeMatch[1] : 'image/jpeg');
+    var mimeType = (meta && meta.fileType && String(meta.fileType).indexOf('image/') === 0)
+      ? meta.fileType
+      : (mimeMatch ? mimeMatch[1] : 'image/jpeg');
 
     var ext = 'jpg';
     if (mimeType.indexOf('png') !== -1) ext = 'png';
@@ -337,8 +1656,6 @@ function saveBase64PhotoToDrive_(dataUrl, baseLabel, meta) {
     var blob = Utilities.newBlob(bytes, mimeType, fileName);
     var folder = getOrCreatePhotoFolder_();
     var file = folder.createFile(blob);
-
-    // Set akses lihat-lewat-link agar langsung tampil cepat di Kartu Member & HP Pelatih
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     var fileId = file.getId();
 
@@ -367,11 +1684,7 @@ function offloadBase64PhotosToDrive_(stateObj) {
           st.fotoDownloadUrl = uploaded.downloadUrl;
           migratedCount++;
           if (st.id) {
-            photoUpdates.students[st.id] = {
-              foto: st.foto,
-              fotoDriveId: st.fotoDriveId,
-              fotoDownloadUrl: st.fotoDownloadUrl
-            };
+            photoUpdates.students[st.id] = { foto: st.foto, fotoDriveId: st.fotoDriveId, fotoDownloadUrl: st.fotoDownloadUrl };
           }
         }
       }
@@ -388,11 +1701,7 @@ function offloadBase64PhotosToDrive_(stateObj) {
           reg.fotoDownloadUrl = uploaded.downloadUrl;
           migratedCount++;
           if (reg.id) {
-            photoUpdates.pendingRegistrations[reg.id] = {
-              foto: reg.foto,
-              fotoDriveId: reg.fotoDriveId,
-              fotoDownloadUrl: reg.fotoDownloadUrl
-            };
+            photoUpdates.pendingRegistrations[reg.id] = { foto: reg.foto, fotoDriveId: reg.fotoDriveId, fotoDownloadUrl: reg.fotoDownloadUrl };
           }
         }
       }
@@ -402,7 +1711,7 @@ function offloadBase64PhotosToDrive_(stateObj) {
   return { migratedCount: migratedCount, photoUpdates: photoUpdates };
 }
 
-/* =========================== FAST STATE STORAGE & V1 AUTO-MIGRATION =========================== */
+/* =========================== STORAGE, CACHE & ROLLING BACKUP =========================== */
 function loadStateObject_(bypassCache) {
   var cache = CacheService.getScriptCache();
   if (!bypassCache) {
@@ -410,16 +1719,12 @@ function loadStateObject_(bypassCache) {
       var cached = cache.get(CACHE_KEY_STATE);
       if (cached) {
         var parsedCache = JSON.parse(cached);
-        if (parsedCache && Array.isArray(parsedCache.students)) {
-          return parsedCache;
-        }
+        if (parsedCache && Array.isArray(parsedCache.students)) return parsedCache;
       }
     } catch (e) {}
   }
 
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  // 1. Cek sheet v2 terlebih dahulu (cepat, biasanya hanya 1 sel ~20 KB!)
   var v2Sheet = ss.getSheetByName(STATE_SHEET_V2);
   if (v2Sheet && v2Sheet.getLastRow() >= 1) {
     var objV2 = readJsonChunksFromSheet_(v2Sheet);
@@ -429,19 +1734,15 @@ function loadStateObject_(bypassCache) {
     }
   }
 
-  // 2. Fallback otomatis: pindai sheet lama (v1) agar data & akun lama langsung terbaca utuh
   var sheets = ss.getSheets();
   for (var i = 0; i < sheets.length; i++) {
     var sh = sheets[i];
     var name = sh.getName();
-    if (name === STATE_SHEET_V2 || name === 'SPP' || name === 'Kas') continue;
+    if (name === STATE_SHEET_V2 || name === BACKUP_SHEET_V3 || name === 'SPP' || name === 'Kas') continue;
     var objOld = readJsonChunksFromSheet_(sh);
-    if (objOld && Array.isArray(objOld.students)) {
-      return objOld;
-    }
+    if (objOld && Array.isArray(objOld.students)) return objOld;
   }
 
-  // 3. Fallback tambahan: cek PropertiesService jika v1 pernah menyimpan di sana
   try {
     var propStr = PropertiesService.getScriptProperties().getProperty('APP_STATE')
       || PropertiesService.getScriptProperties().getProperty('state');
@@ -459,14 +1760,12 @@ function readJsonChunksFromSheet_(sheet) {
   var lastCol = sheet.getLastColumn();
   if (lastRow < 1 || lastCol < 1) return null;
 
-  // Cek kolom A (format standar chunking baris)
   var colA = sheet.getRange(1, 1, lastRow, 1).getValues();
   var joinedA = '';
   for (var r = 0; r < colA.length; r++) {
     var val = colA[r][0];
     if (val !== null && val !== undefined && val !== '') {
       var s = String(val);
-      // Lewati header teks seperti "chunk" / "data" di baris 1 jika baris 2 dimulai dengan '{'
       if (r === 0 && s.trim().charAt(0) !== '{' && colA.length > 1 && String(colA[1][0] || '').trim().charAt(0) === '{') {
         continue;
       }
@@ -476,7 +1775,6 @@ function readJsonChunksFromSheet_(sheet) {
   var parsedA = tryParseStateJson_(joinedA);
   if (parsedA) return parsedA;
 
-  // Jika bukan di kolom A, cek semua sel secara berurutan (format multi-kolom)
   if (lastCol > 1 && lastRow * lastCol <= 5000) {
     var allVals = sheet.getRange(1, 1, lastRow, lastCol).getValues();
     var joinedAll = '';
@@ -503,20 +1801,20 @@ function tryParseStateJson_(raw) {
   if (trimmed.charAt(0) !== '{') return null;
   try {
     var obj = JSON.parse(trimmed);
-    if (obj && typeof obj === 'object' && Array.isArray(obj.students)) {
-      return obj;
-    }
+    if (obj && typeof obj === 'object' && Array.isArray(obj.students)) return obj;
   } catch (e) {}
   return null;
 }
 
 function saveStateObject_(stateObj) {
+  var cache = CacheService.getScriptCache();
+  // SELALU hapus cache lama dulu agar tidak pernah basi jika penulisan cache baru gagal
+  try { cache.remove(CACHE_KEY_STATE); } catch (e) {}
+
   var jsonStr = JSON.stringify(stateObj);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(STATE_SHEET_V2);
-  if (!sheet) {
-    sheet = ss.insertSheet(STATE_SHEET_V2);
-  }
+  if (!sheet) sheet = ss.insertSheet(STATE_SHEET_V2);
 
   var chunks = [];
   for (var i = 0; i < jsonStr.length; i += CHUNK_SIZE) {
@@ -530,50 +1828,225 @@ function saveStateObject_(stateObj) {
     sheet.getRange(chunks.length + 1, 1, prevRows - chunks.length, 1).clearContent();
   }
 
-  // Simpan ke RAM cache (jika < 95 KB) agar GET berikutnya hanya ~0.3 detik!
-  cacheStateIfSmall_(CacheService.getScriptCache(), jsonStr);
+  cacheStateIfSmall_(cache, jsonStr);
+}
+
+function saveBackupSnapshot_(stateObj, reason) {
+  try {
+    var jsonStr = JSON.stringify(stateObj);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = ss.getSheetByName(BACKUP_SHEET_V3);
+    if (!sh) {
+      sh = ss.insertSheet(BACKUP_SHEET_V3);
+      sh.appendRow(['Waktu', 'Keterangan', 'Jumlah Siswa', 'Chunk1', 'Chunk2', 'Chunk3']);
+    }
+    var c1 = jsonStr.substring(0, CHUNK_SIZE);
+    var c2 = jsonStr.substring(CHUNK_SIZE, CHUNK_SIZE * 2);
+    var c3 = jsonStr.substring(CHUNK_SIZE * 2, CHUNK_SIZE * 3);
+    sh.insertRowBefore(2);
+    sh.getRange(2, 1, 1, 6).setValues([[
+      getWitaShortTimestamp_(),
+      String(reason || 'Backup otomatis').substring(0, 100),
+      Array.isArray(stateObj.students) ? stateObj.students.length : 0,
+      c1, c2, c3
+    ]]);
+    var totalRows = sh.getLastRow();
+    if (totalRows > MAX_BACKUP_VERSIONS + 1) {
+      sh.deleteRows(MAX_BACKUP_VERSIONS + 2, totalRows - (MAX_BACKUP_VERSIONS + 1));
+    }
+  } catch (e) {
+    Logger.log('Backup warning: ' + e);
+  }
+}
+
+function getUtf8ByteLength_(str) {
+  try {
+    return Utilities.newBlob(String(str || ''), 'text/plain').getBytes().length;
+  } catch (e) {
+    return String(str || '').length * 2;
+  }
 }
 
 function cacheStateIfSmall_(cache, jsonStr) {
   try {
-    if (jsonStr && jsonStr.length < 95000) {
+    if (jsonStr && getUtf8ByteLength_(jsonStr) < MAX_CACHE_BYTES) {
       cache.put(CACHE_KEY_STATE, jsonStr, CACHE_TTL_SEC);
     } else {
       cache.remove(CACHE_KEY_STATE);
     }
-  } catch (e) {}
+  } catch (e) {
+    try { cache.remove(CACHE_KEY_STATE); } catch (e2) {}
+  }
 }
 
-function mergePendingItems_(incoming, existing) {
-  // 1. Gabungkan pendaftar baru online yang belum diproses
-  if (Array.isArray(existing.pendingRegistrations)) {
-    if (!Array.isArray(incoming.pendingRegistrations)) incoming.pendingRegistrations = [];
-    var handledReg = {};
-    (incoming.handledRegistrationIds || []).forEach(function(id) { handledReg[id] = true; });
-    var presentReg = {};
-    incoming.pendingRegistrations.forEach(function(r) { if (r && r.id) presentReg[r.id] = true; });
-    existing.pendingRegistrations.forEach(function(r) {
-      if (r && r.id && !presentReg[r.id] && !handledReg[r.id]) {
-        incoming.pendingRegistrations.unshift(r);
-        presentReg[r.id] = true;
-      }
-    });
-  }
+/* =========================== HELPERS & MEMBER SEQUENCE =========================== */
+function ensureStateShape_(st) {
+  if (!st.settings) st.settings = {};
+  if (!st.attendance) st.attendance = {};
+  if (!st.attendanceMeta) st.attendanceMeta = {};
+  if (!st.sessionTopics) st.sessionTopics = {};
+  if (!st.performance) st.performance = {};
+  if (!st.performanceMonthly) st.performanceMonthly = {};
+  if (!st.sppPayments) st.sppPayments = {};
+  if (!Array.isArray(st.kasTransactions)) st.kasTransactions = [];
+  if (!Array.isArray(st.pendingRegistrations)) st.pendingRegistrations = [];
+  if (!Array.isArray(st.handledRegistrationIds)) st.handledRegistrationIds = [];
+  if (!Array.isArray(st.leaveRequests)) st.leaveRequests = [];
+  if (!Array.isArray(st.handledLeaveIds)) st.handledLeaveIds = [];
+  if (!Array.isArray(st.tournaments)) st.tournaments = [];
+  if (!Array.isArray(st.users)) st.users = [];
+  if (!Array.isArray(st.activityLog)) st.activityLog = [];
+  if (!Array.isArray(st._appliedOpIds)) st._appliedOpIds = [];
+  ensureMemberSequence_(st);
+}
 
-  // 2. Gabungkan pengajuan izin siswa online yang belum diproses
-  if (Array.isArray(existing.leaveRequests)) {
-    if (!Array.isArray(incoming.leaveRequests)) incoming.leaveRequests = [];
-    var handledLeave = {};
-    (incoming.handledLeaveIds || []).forEach(function(id) { handledLeave[id] = true; });
-    var presentLeave = {};
-    incoming.leaveRequests.forEach(function(r) { if (r && r.id) presentLeave[r.id] = true; });
-    existing.leaveRequests.forEach(function(r) {
-      if (r && r.id && !presentLeave[r.id] && !handledLeave[r.id]) {
-        incoming.leaveRequests.unshift(r);
-        presentLeave[r.id] = true;
+function ensureMemberSequence_(st) {
+  var maxSeq = Number(st.nextMemberSeq) || 100000;
+  var existingCodes = {};
+  (st.students || []).forEach(function(s) {
+    if (s && s.memberNo) {
+      var m = String(s.memberNo).match(/(\d+)$/);
+      if (m) {
+        var n = Number(m[1]);
+        if (n >= maxSeq && n < 9999999) maxSeq = n + 1;
       }
-    });
+      existingCodes[String(s.memberNo).toUpperCase()] = true;
+    }
+  });
+  st.nextMemberSeq = Math.max(100001, maxSeq);
+  // Isi hanya siswa yang belum punya memberNo sama sekali (kode lama tetap utuh)
+  (st.students || []).forEach(function(s) {
+    if (s && !s.memberNo) {
+      var candidate = 'BUFA-' + String(st.nextMemberSeq);
+      while (existingCodes[candidate]) {
+        st.nextMemberSeq++;
+        candidate = 'BUFA-' + String(st.nextMemberSeq);
+      }
+      s.memberNo = candidate;
+      existingCodes[candidate] = true;
+      st.nextMemberSeq++;
+    }
+  });
+}
+
+function nextUniqueMemberNo_(st) {
+  ensureMemberSequence_(st);
+  var used = {};
+  (st.students || []).forEach(function(s) {
+    if (s && s.memberNo) used[String(s.memberNo).toUpperCase()] = true;
+  });
+  var seq = Number(st.nextMemberSeq) || 100001;
+  var code = 'BUFA-' + String(seq);
+  while (used[code]) {
+    seq++;
+    code = 'BUFA-' + String(seq);
   }
+  st.nextMemberSeq = seq + 1;
+  return code;
+}
+
+function normalizeMemberCode_(raw) {
+  var clean = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!clean) return '';
+  if (/^\d+$/.test(clean)) return 'BUFA-' + clean;
+  if (clean.indexOf('BUFA') === 0 && clean.indexOf('BUFA-') !== 0) {
+    return 'BUFA-' + clean.slice(4).replace(/^-+/, '');
+  }
+  return clean;
+}
+
+function matchStudentByCode_(students, normCode) {
+  var active = (students || []).filter(function(s) { return s && !s.lulus; });
+  for (var i = 0; i < active.length; i++) {
+    if (normalizeMemberCode_(active[i].memberNo) === normCode) {
+      return { ok: true, student: active[i] };
+    }
+  }
+  var digits = normCode.replace(/\D/g, '');
+  if (digits.length >= 4) {
+    var suffixMatches = active.filter(function(s) {
+      var sc = normalizeMemberCode_(s.memberNo);
+      return sc.slice(-digits.length) === digits;
+    });
+    if (suffixMatches.length === 1) return { ok: true, student: suffixMatches[0] };
+    if (suffixMatches.length > 1) {
+      return { ok: false, error: 'Ada lebih dari satu siswa dengan angka belakang itu. Ketik lengkap kode BUFA-XXXXXX ya.' };
+    }
+  }
+  return { ok: false, error: 'Kode Member "' + normCode + '" tidak ditemukan. Periksa Kartu Member atau hubungi Admin.' };
+}
+
+function findStudentById_(st, id) {
+  if (!id || !Array.isArray(st.students)) return null;
+  for (var i = 0; i < st.students.length; i++) {
+    if (st.students[i] && st.students[i].id === id) return st.students[i];
+  }
+  return null;
+}
+
+function findActiveStudentById_(st, id) {
+  var s = findStudentById_(st, id);
+  return (s && !s.lulus) ? s : null;
+}
+
+function findStudentByCode_(st, code) {
+  var norm = normalizeMemberCode_(code);
+  if (!norm || !Array.isArray(st.students)) return null;
+  for (var i = 0; i < st.students.length; i++) {
+    if (st.students[i] && normalizeMemberCode_(st.students[i].memberNo) === norm) return st.students[i];
+  }
+  return null;
+}
+
+function findUserById_(st, uid) {
+  if (!uid || !Array.isArray(st.users)) return null;
+  for (var i = 0; i < st.users.length; i++) {
+    if (st.users[i] && st.users[i].id === uid) return st.users[i];
+  }
+  return null;
+}
+
+function sanitizePerfObj_(obj) {
+  var out = {};
+  var numKeys = ['teknik', 'fisik', 'taktik', 'mental'];
+  numKeys.forEach(function(k) {
+    out[k] = Math.max(0, Math.min(100, Number(obj[k] !== undefined ? obj[k] : 75) || 0));
+  });
+  out.coach = String(obj.coach || '').substring(0, 80);
+  out.updatedBy = String(obj.updatedBy || '').substring(0, 80);
+  out.updatedAt = String(obj.updatedAt || getWitaShortTimestamp_()).substring(0, 40);
+  out.strength = String(obj.strength || '').substring(0, 600);
+  out.improve = String(obj.improve || '').substring(0, 600);
+  out.note = String(obj.note || '').substring(0, 800);
+  return out;
+}
+
+function getWitaYear_() {
+  return Number(Utilities.formatDate(new Date(), 'Asia/Makassar', 'yyyy'));
+}
+
+function getWitaYmd_() {
+  return Utilities.formatDate(new Date(), 'Asia/Makassar', 'yyyy-MM-dd');
+}
+
+function getWitaTime_() {
+  return Utilities.formatDate(new Date(), 'Asia/Makassar', 'HH:mm');
+}
+
+function getWitaShortTimestamp_() {
+  return Utilities.formatDate(new Date(), 'Asia/Makassar', 'dd/MM HH:mm');
+}
+
+function computeKuServer_(dobStr) {
+  if (!dobStr) return null;
+  var birthYear = Number(String(dobStr).split('-')[0]);
+  var refYear = getWitaYear_();
+  if (!birthYear || isNaN(birthYear) || birthYear < 1990 || birthYear > refYear) return null;
+  var age = refYear - birthYear;
+  if (age < 4 || age > 25) return null;
+  if (age < 6) return 'KU-6';
+  if (age > 20) return 'KU-20';
+  return 'KU-' + age;
 }
 
 /* =========================== FINANCE SHEETS (SPP & KAS) =========================== */
@@ -592,28 +2065,16 @@ function getOrCreateSheetWithHeader_(name, headers) {
 function handleSppPaidSheet_(p) {
   var sh = getOrCreateSheetWithHeader_('SPP', ['Tanggal', 'Waktu', 'Bulan', 'Nama Siswa', 'KU', 'Nominal', 'Status', 'Dicatat Oleh']);
   sh.appendRow([
-    p.tanggal || '',
-    p.waktu || '',
-    p.bulanLabel || p.bulan || '',
-    p.namaSiswa || '',
-    p.ku || '',
-    Number(p.nominal || 0),
-    p.status || '',
-    p.dicatatOleh || ''
+    p.tanggal || '', p.waktu || '', p.bulanLabel || p.bulan || '',
+    p.namaSiswa || '', p.ku || '', Number(p.nominal || 0), p.status || '', p.dicatatOleh || ''
   ]);
 }
 
 function handleKasAddSheet_(p) {
   var sh = getOrCreateSheetWithHeader_('Kas', ['ID', 'Tanggal', 'Waktu', 'Jenis', 'Kategori', 'Keterangan', 'Nominal', 'Dicatat Oleh']);
   sh.appendRow([
-    p.id || '',
-    p.tanggal || '',
-    p.waktu || '',
-    p.jenis || '',
-    p.kategori || '',
-    p.keterangan || '',
-    Number(p.nominal || 0),
-    p.dicatatOleh || ''
+    p.id || '', p.tanggal || '', p.waktu || '', p.jenis || '',
+    p.kategori || '', p.keterangan || '', Number(p.nominal || 0), p.dicatatOleh || ''
   ]);
 }
 
@@ -625,14 +2086,8 @@ function handleKasEditSheet_(p) {
   for (var i = 0; i < ids.length; i++) {
     if (String(ids[i][0]) === String(p.id)) {
       sh.getRange(i + 2, 1, 1, 8).setValues([[
-        p.id,
-        p.tanggal || '',
-        p.waktu || '',
-        p.jenis || '',
-        p.kategori || '',
-        p.keterangan || '',
-        Number(p.nominal || 0),
-        p.dicatatOleh || ''
+        p.id, p.tanggal || '', p.waktu || '', p.jenis || '',
+        p.kategori || '', p.keterangan || '', Number(p.nominal || 0), p.dicatatOleh || ''
       ]]);
       return;
     }
@@ -666,11 +2121,9 @@ function handleFinanceResetSheet_() {
 /* =========================== UTILS =========================== */
 function prependActivityLog_(stateObj, user, actionText) {
   if (!Array.isArray(stateObj.activityLog)) stateObj.activityLog = [];
-  var now = new Date();
-  var ts = Utilities.formatDate(now, Session.getScriptTimeZone() || 'Asia/Makassar', 'dd/MM HH:mm');
-  stateObj.activityLog.unshift({ time: ts, user: user, action: actionText });
-  if (stateObj.activityLog.length > 50) {
-    stateObj.activityLog = stateObj.activityLog.slice(0, 50);
+  stateObj.activityLog.unshift({ time: getWitaShortTimestamp_(), user: user, action: actionText });
+  if (stateObj.activityLog.length > 80) {
+    stateObj.activityLog = stateObj.activityLog.slice(0, 80);
   }
 }
 

@@ -1,25 +1,38 @@
 /* ==========================================================================
-   Badung United Football Academy — Portal Siswa (Satu Pintu)
-   Verifikasi Kode Member (BUFA-XXXXXX) + Tanggal Lahir (+ Ingat di HP Ini)
-   -> Tab 1: Jadwal Turnamen & Sparing + Daftar Skuad Terpilih per KU
-   -> Tab 2: Ajukan Izin Latihan (otomatis terhubung ke Absensi Pelatih)
+   Badung United Football Academy — Portal Siswa (v3 Aman & Ramah Anak)
+   - Verifikasi server-side (POST action: 'portal_verify') + portalToken
+   - 3 Cara Isi Kode Member: Kamera QR/Barcode, Pilih Foto Kartu dari Galeri HP,
+     atau Ketik Manual (+ auto-isi dari URL ?code=BUFA-XXXXXX)
+   - 3 Pilihan Besar Tanggal Lahir (Tanggal / Bulan / Tahun)
+   - Tanggal WITA (Asia/Makassar) + Tombol Cepat Hari Ini / Besok
+   - Riwayat Izin Saya (Menunggu / Tercatat di Absensi)
    ========================================================================== */
 
 const LEAVE_CONFIG = {
   ACADEMY_NAME: 'Badung United Football Academy',
   SYNC_URL: 'https://script.google.com/macros/s/AKfycbw8lsDu7RW93wUvQaHfSeuE6ZuZUZKi8O5EcW6pPvqnOyfZYZ4-7ut5kuHdhKj-mgSqhA/exec',
   ADMIN_WA_FALLBACK: '62895386867457',
-  REMEMBER_KEY: 'bufa_portal_member_v1'
+  TOKEN_KEY: 'bufa_portal_token_v3',
+  LEGACY_REMEMBER_KEY: 'bufa_portal_member_v1'
 };
 
+const PORTAL_LIB_URLS = {
+  jsqr: 'assets/vendor/jsqr.js',
+  html5qrcode: 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
+};
+
+const _portalLibPromises = {};
 let activeAdminWa = LEAVE_CONFIG.ADMIN_WA_FALLBACK;
-let cachedCloudState = null;
+let activePortalToken = '';
 let verifiedStudent = null;
+let portalTournaments = [];
+let portalMyLeaves = [];
 let sessionDays = ['Selasa', 'Kamis', 'Sabtu'];
 let lastSubmittedLeave = null;
-let activePortalTab = 'jadwal'; // 'jadwal' | 'izin'
+let activePortalTab = 'jadwal';
 let showAllKuTournaments = false;
 let toastTimer = null;
+let portalQrScanner = null;
 
 /* ---------------- Helpers ---------------- */
 function escapeHtml(str) {
@@ -29,6 +42,65 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function safePhotoUrl(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  if (s.startsWith('https://lh3.googleusercontent.com/') ||
+      s.startsWith('https://drive.google.com/') ||
+      /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(s) ||
+      s.startsWith('assets/')) {
+    return escapeHtml(s);
+  }
+  return '';
+}
+
+function getLocalYmd(dateObj = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(dateObj);
+  } catch (e) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+}
+
+function getLocalYear(dateObj = new Date()) {
+  return Number(getLocalYmd(dateObj).slice(0, 4)) || new Date().getFullYear();
+}
+
+function addDaysYmd(ymd, deltaDays) {
+  const p = String(ymd || '').split('-').map(Number);
+  if (p.length !== 3 || p.some(Number.isNaN)) return getLocalYmd();
+  const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2] + deltaDays));
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function ensurePortalLib(key) {
+  if (key === 'jsqr' && window.jsQR) return Promise.resolve(true);
+  if (key === 'html5qrcode' && window.Html5Qrcode) return Promise.resolve(true);
+  if (_portalLibPromises[key]) return _portalLibPromises[key];
+  const src = PORTAL_LIB_URLS[key];
+  if (!src) return Promise.resolve(false);
+  _portalLibPromises[key] = new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve(true);
+    s.onerror = () => { delete _portalLibPromises[key]; resolve(false); };
+    document.head.appendChild(s);
+  });
+  return _portalLibPromises[key];
 }
 
 function normalizeWaNumber(raw) {
@@ -55,22 +127,17 @@ function normalizeMemberCode(raw) {
   return clean;
 }
 
-function computeKuFromDob(dobStr, refYear = new Date().getFullYear()) {
-  if (!dobStr) return null;
-  const birthYear = Number(String(dobStr).split('-')[0]);
-  if (!birthYear || Number.isNaN(birthYear)) return null;
-  const age = refYear - birthYear;
-  if (age <= 4) return 'KU-4';
-  if (age >= 21) return 'KU-21';
-  return `KU-${age}`;
-}
-
-function getStudentKu(st) {
-  if (st && st.tglLahir) {
-    const autoKu = computeKuFromDob(st.tglLahir);
-    if (autoKu) return autoKu;
-  }
-  return (st && st.ku) ? st.ku : 'KU-12';
+function extractMemberCodeFromScan(rawText) {
+  const s = String(rawText || '').trim();
+  if (!s) return '';
+  const m = s.match(/BUFA-[A-Z0-9]{3,12}/i);
+  if (m) return m[0].toUpperCase();
+  try {
+    const u = new URL(s);
+    const param = u.searchParams.get('code') || u.searchParams.get('member');
+    if (param) return normalizeMemberCode(param);
+  } catch (e) {}
+  return normalizeMemberCode(s);
 }
 
 function formatDateId(dateStr) {
@@ -91,13 +158,20 @@ function getDayNameId(dateStr) {
   return names[d.getDay()] || '';
 }
 
+function friendlyError(err, fallback) {
+  const m = String((err && err.message) || err || '').toLowerCase();
+  if (m.includes('abort') || m.includes('timeout')) return 'Koneksi internet agak lambat. Coba ulangi sebentar lagi ya.';
+  if (m.includes('failed to fetch') || m.includes('network') || m.includes('load failed')) return 'Sinyal internet terputus. Cek paket data atau Wi-Fi dulu ya.';
+  return fallback || 'Ada gangguan sementara. Silakan coba lagi ya.';
+}
+
 function showToast(msg) {
   const el = document.getElementById('toastBar');
   if (!el) return;
   el.textContent = msg;
   el.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 3200);
+  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 3600);
 }
 
 function setVerifyAlert(msg) {
@@ -110,6 +184,18 @@ function setVerifyAlert(msg) {
   }
   box.textContent = msg;
   box.classList.remove('is-hidden');
+}
+
+function setScanFeedback(tone, msg) {
+  const box = document.getElementById('scanFeedbackBox');
+  if (!box) return;
+  if (!msg) {
+    box.className = 'scan-feedback-box is-hidden';
+    box.textContent = '';
+    return;
+  }
+  box.className = `scan-feedback-box is-${tone || 'info'}`;
+  box.textContent = msg;
 }
 
 function setLeaveAlert(msg) {
@@ -129,10 +215,10 @@ function setCloudChip(status, text) {
   if (!chip) return;
   if (status === 'connected') {
     chip.className = 'cloud-status-chip';
-    chip.textContent = text || 'Terhubung ke Aplikasi';
+    chip.textContent = text || '✓ Siap Digunakan';
   } else if (status === 'offline') {
     chip.className = 'cloud-status-chip is-warn';
-    chip.textContent = text || 'Koneksi Terbatas';
+    chip.textContent = text || 'Cek Internet';
   } else {
     chip.className = 'cloud-status-chip';
     chip.textContent = text || 'Menghubungkan...';
@@ -149,13 +235,64 @@ function openAdminWhatsApp(customMessage) {
   window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
 }
 
+/* ---------------- 3 Big Dropdowns untuk Tanggal Lahir ---------------- */
+const MONTH_NAMES_ID = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
+function initDobDropdowns() {
+  const daySel = document.getElementById('dobDay');
+  const monthSel = document.getElementById('dobMonth');
+  const yearSel = document.getElementById('dobYear');
+  if (!daySel || !monthSel || !yearSel) return;
+
+  const curYear = getLocalYear();
+  monthSel.innerHTML = '<option value="">Bulan</option>' +
+    MONTH_NAMES_ID.map((m, idx) => `<option value="${String(idx + 1).padStart(2, '0')}">${m}</option>`).join('');
+
+  const minYear = curYear - 25;
+  const maxYear = curYear - 4;
+  let yHtml = '<option value="">Tahun</option>';
+  for (let y = maxYear; y >= minYear; y--) {
+    yHtml += `<option value="${y}">${y}</option>`;
+  }
+  yearSel.innerHTML = yHtml;
+
+  const refreshDays = () => {
+    const prev = daySel.value;
+    const m = Number(monthSel.value) || 1;
+    const y = Number(yearSel.value) || 2016;
+    const maxDay = new Date(y, m, 0).getDate();
+    let dHtml = '<option value="">Tgl</option>';
+    for (let d = 1; d <= maxDay; d++) {
+      const ds = String(d).padStart(2, '0');
+      dHtml += `<option value="${ds}" ${prev === ds ? 'selected' : ''}>${d}</option>`;
+    }
+    daySel.innerHTML = dHtml;
+  };
+
+  refreshDays();
+  monthSel.addEventListener('change', refreshDays);
+  yearSel.addEventListener('change', refreshDays);
+}
+
+function getSelectedDobYmd() {
+  const d = document.getElementById('dobDay')?.value || '';
+  const m = document.getElementById('dobMonth')?.value || '';
+  const y = document.getElementById('dobYear')?.value || '';
+  if (!d || !m || !y) return '';
+  return `${y}-${m}-${d}`;
+}
+
+/* ---------------- Sesi & Quick Date Chips ---------------- */
 function populateSessionOptions() {
   const sel = document.getElementById('inputLeaveSession');
   if (!sel) return;
   sel.innerHTML = sessionDays.map((day, idx) =>
     `<option value="${idx + 1}">Sesi ${idx + 1} (${escapeHtml(day)})</option>`
   ).join('');
-  autoMatchSessionByDate(document.getElementById('inputLeaveDate').value);
+  autoMatchSessionByDate(document.getElementById('inputLeaveDate')?.value || '');
 }
 
 function autoMatchSessionByDate(dateStr) {
@@ -164,73 +301,334 @@ function autoMatchSessionByDate(dateStr) {
   const dayName = getDayNameId(dateStr).toLowerCase();
   if (!dayName) return;
   const idx = sessionDays.findIndex(d => String(d || '').trim().toLowerCase() === dayName);
-  if (idx !== -1) {
-    sel.value = String(idx + 1);
-  }
+  if (idx !== -1) sel.value = String(idx + 1);
 }
 
-/* ---------------- Remember Me di HP (1x Masuk) ---------------- */
-function saveRememberedMember(memberNo, dob) {
+function syncQuickDateChips(dateVal) {
+  const today = getLocalYmd();
+  const tomorrow = addDaysYmd(today, 1);
+  const bToday = document.getElementById('btnDateToday');
+  const bTom = document.getElementById('btnDateTomorrow');
+  const bCust = document.getElementById('btnDateCustom');
+  if (bToday) bToday.classList.toggle('is-active', dateVal === today);
+  if (bTom) bTom.classList.toggle('is-active', dateVal === tomorrow);
+  if (bCust) bCust.classList.toggle('is-active', dateVal !== today && dateVal !== tomorrow);
+}
+
+/* ---------------- Portal Token Storage (Tanpa Simpan Tanggal Lahir!) ---------------- */
+function savePortalToken(token) {
+  activePortalToken = token || '';
   try {
-    localStorage.setItem(LEAVE_CONFIG.REMEMBER_KEY, JSON.stringify({ memberNo, dob }));
+    localStorage.removeItem(LEAVE_CONFIG.LEGACY_REMEMBER_KEY);
+    if (token) localStorage.setItem(LEAVE_CONFIG.TOKEN_KEY, token);
+    else localStorage.removeItem(LEAVE_CONFIG.TOKEN_KEY);
   } catch (e) {}
 }
 
-function loadRememberedMember() {
+function loadSavedPortalToken() {
   try {
-    const raw = localStorage.getItem(LEAVE_CONFIG.REMEMBER_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.memberNo && parsed.dob) return parsed;
+    localStorage.removeItem(LEAVE_CONFIG.LEGACY_REMEMBER_KEY);
+    return localStorage.getItem(LEAVE_CONFIG.TOKEN_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+/* ---------------- Server API (Strict JSON, Zero Fake Success) ---------------- */
+async function portalApiPost(bodyObj, timeoutMs = 45000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(LEAVE_CONFIG.SYNC_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(bodyObj),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    let json = {};
+    try { json = JSON.parse(text || '{}'); } catch (e) { throw new Error('Respons server tidak terbaca.'); }
+    return json;
+  } catch (err) {
+    clearTimeout(timer);
+    throw err;
+  }
+}
+
+async function fetchPublicInfo() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    const res = await fetch(`${LEAVE_CONFIG.SYNC_URL}?mode=public_info`, {
+      redirect: 'follow',
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = JSON.parse((await res.text()) || '{}');
+    if (data && data.settings) {
+      applyPortalSettings(data.settings);
+    }
+    setCloudChip('connected', '✓ Terhubung');
+  } catch (e) {
+    setCloudChip('offline', 'Cek Internet');
+  }
+}
+
+function applyPortalSettings(stSet) {
+  if (!stSet) return;
+  if (stSet.adminWaPhone && normalizeWaNumber(stSet.adminWaPhone)) {
+    activeAdminWa = stSet.adminWaPhone;
+    const waLabel = document.getElementById('adminWaInlineText');
+    if (waLabel) waLabel.textContent = formatWaDisplay(activeAdminWa);
+  }
+  if (Array.isArray(stSet.sessionDays) && stSet.sessionDays.length === 3) {
+    sessionDays = stSet.sessionDays;
+    populateSessionOptions();
+  }
+}
+
+/* ---------------- Scan Kartu Member (Kamera & Galeri HP) ---------------- */
+function stopPortalCamera() {
+  if (portalQrScanner) {
+    try {
+      portalQrScanner.stop().then(() => portalQrScanner.clear()).catch(() => {});
+    } catch (e) {}
+    portalQrScanner = null;
+  }
+}
+
+function closePortalScannerModal() {
+  stopPortalCamera();
+  const modal = document.getElementById('portalScannerModal');
+  if (modal) modal.classList.add('is-hidden');
+}
+
+function applyDecodedMemberCode(rawText, sourceLabel) {
+  const code = extractMemberCodeFromScan(rawText);
+  if (!code || code.length < 5) {
+    setScanFeedback('warn', 'Kode di kartu belum terbaca dengan benar. Coba foto kartu yang lebih jelas atau ketik kodenya di kolom bawah ya.');
+    return false;
+  }
+  const inp = document.getElementById('inputMemberCode');
+  if (inp) inp.value = code;
+  setVerifyAlert('');
+  setScanFeedback('success', `✓ Kode Member ${code} berhasil terbaca dari ${sourceLabel}! Sekarang tinggal pilih Tanggal Lahir lalu tekan Masuk.`);
+  showToast(`✓ Kode ${code} otomatis terisi!`);
+  const daySel = document.getElementById('dobDay');
+  if (daySel && !daySel.value) {
+    daySel.focus();
+  }
+  return true;
+}
+
+async function openPortalCameraScanner() {
+  const modal = document.getElementById('portalScannerModal');
+  const box = document.getElementById('portalQrReaderBox');
+  if (!modal || !box) return;
+  modal.classList.remove('is-hidden');
+  box.innerHTML = '<span>Menyiapkan kamera...</span>';
+
+  await ensurePortalLib('html5qrcode');
+  if (!window.Html5Qrcode) {
+    box.innerHTML = '<div style="padding:16px;color:#fde68a;">Kamera belum siap dimuat. Gunakan tombol <strong>Pilih Foto Kartu dari Galeri HP</strong> di bawah ya.</div>';
+    return;
+  }
+
+  box.innerHTML = '<div id="portalQrReaderInner" style="width:100%;"></div>';
+  try {
+    const formats = window.Html5QrcodeSupportedFormats ? [
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.EAN_13
+    ] : undefined;
+    portalQrScanner = new Html5Qrcode('portalQrReaderInner', {
+      formatsToSupport: formats,
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+      verbose: false
+    });
+    await portalQrScanner.start(
+      { facingMode: 'environment' },
+      {
+        fps: 15,
+        qrbox: (vw, vh) => {
+          const w = Math.max(180, Math.min(Math.floor(vw * 0.85), 320));
+          const h = Math.max(150, Math.min(Math.floor(vh * 0.65), 240));
+          return { width: w, height: h };
+        },
+        videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+      },
+      decodedText => {
+        closePortalScannerModal();
+        applyDecodedMemberCode(decodedText, 'Kamera');
+      },
+      () => {}
+    );
+  } catch (err) {
+    box.innerHTML = '<div style="padding:16px;color:#fde68a;">Kamera tidak bisa dibuka di browser ini (pastikan izin kamera aktif). Coba pakai tombol <strong>Pilih Foto Kartu dari Galeri HP</strong> di bawah!</div>';
+  }
+}
+
+async function tryNativeDetectorPortal(source) {
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] });
+    const res = await det.detect(source);
+    if (res && res.length > 0 && res[0].rawValue) return res[0].rawValue;
   } catch (e) {}
   return null;
 }
 
-function clearRememberedMember() {
+function tryJsQrPortal(canvas) {
+  if (!window.jsQR || !canvas) return null;
   try {
-    localStorage.removeItem(LEAVE_CONFIG.REMEMBER_KEY);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const hit = window.jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+    if (hit && hit.data) return hit.data;
   } catch (e) {}
+  return null;
 }
 
-/* ---------------- Cloud Fetch (Turbo v2 ?mode=portal + Fallback v1 Aman) ---------------- */
-let serverApiVersion = 1;
+function canvasToPngFilePortal(canvas, name) {
+  return new Promise(resolve => {
+    canvas.toBlob(blob => resolve(blob ? new File([blob], name, { type: 'image/png' }) : null), 'image/png');
+  });
+}
 
-async function fetchCloudState(forceFull = false) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90000);
+async function decodeMemberCardFromGalleryFile(file) {
+  const fname = String(file && file.name || '').toLowerCase();
+  const ftype = String(file && file.type || '').toLowerCase();
+  if (fname.endsWith('.heic') || fname.endsWith('.heif') || ftype.includes('heic') || ftype.includes('heif')) {
+    throw new Error('HEIC_UNSUPPORTED');
+  }
+
+  await ensurePortalLib('jsqr');
+
+  let bitmap = null;
   try {
-    const reqUrl = forceFull
-      ? LEAVE_CONFIG.SYNC_URL
-      : `${LEAVE_CONFIG.SYNC_URL}?mode=portal`;
-    const res = await fetch(reqUrl, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const text = await res.text();
-    const data = JSON.parse(text || '{}');
-    if (!data || !Array.isArray(data.students)) {
-      throw new Error('Data akademi belum tersedia di server.');
-    }
-    if (Number(data.apiVersion) >= 2) {
-      serverApiVersion = Number(data.apiVersion);
-    }
-    cachedCloudState = data;
-    if (data.settings) {
-      if (data.settings.adminWaPhone && normalizeWaNumber(data.settings.adminWaPhone)) {
-        activeAdminWa = data.settings.adminWaPhone;
+    if (window.createImageBitmap) bitmap = await createImageBitmap(file);
+  } catch (e) {}
+
+  if (bitmap) {
+    const nativeHit = await tryNativeDetectorPortal(bitmap);
+    if (nativeHit) return nativeHit;
+  }
+
+  const img = bitmap || await new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('IMAGE_LOAD_FAILED')); };
+    im.src = url;
+  });
+
+  const iw = img.width || img.naturalWidth;
+  const ih = img.height || img.naturalHeight;
+
+  const makeCropCanvas = (sx, sy, sw, sh, maxDim, bwBoost) => {
+    const scale = Math.min(1.5, maxDim / Math.max(1, sw, sh));
+    const cw = Math.max(80, Math.round(sw * scale));
+    const ch = Math.max(80, Math.round(sh * scale));
+    const c = document.createElement('canvas');
+    c.width = cw;
+    c.height = ch;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.imageSmoothingEnabled = !bwBoost;
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+    if (bwBoost) {
+      const idata = ctx.getImageData(0, 0, cw, ch);
+      const d = idata.data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const thresh = (sum / (d.length / 4)) * 0.88;
+      for (let i = 0; i < d.length; i += 4) {
+        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const v = g < thresh ? 0 : 255;
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
       }
-      if (Array.isArray(data.settings.sessionDays) && data.settings.sessionDays.length > 0) {
-        sessionDays = data.settings.sessionDays;
-        populateSessionOptions();
-      }
+      ctx.putImageData(idata, 0, 0);
     }
-    setCloudChip('connected', serverApiVersion >= 2 ? 'Terhubung Cepat (Turbo v2)' : 'Terhubung ke Aplikasi Badung United');
-    const waLabel = document.getElementById('adminWaInlineText');
-    if (waLabel) waLabel.textContent = formatWaDisplay(activeAdminWa);
-    return data;
+    return c;
+  };
+
+  // Multi-stage crops tailored for Badung United HD Member Card (QR di kanan bawah) + screenshot / foto biasa
+  const crops = [
+    { c: makeCropCanvas(Math.floor(iw * 0.58), Math.floor(ih * 0.72), Math.ceil(iw * 0.42), Math.ceil(ih * 0.28), 800, false), name: 'qr_br.png' },
+    { c: makeCropCanvas(0, Math.floor(ih * 0.72), iw, Math.ceil(ih * 0.28), 1400, false), name: 'bottom_strip.png' },
+    { c: makeCropCanvas(0, 0, iw, ih, 1100, false), name: 'full_1100.png' },
+    { c: makeCropCanvas(0, 0, iw, ih, 680, false), name: 'full_680.png' },
+    { c: makeCropCanvas(Math.floor(iw * 0.1), Math.floor(ih * 0.18), Math.ceil(iw * 0.8), Math.ceil(ih * 0.64), 1000, false), name: 'center.png' },
+    { c: makeCropCanvas(Math.floor(iw * 0.58), Math.floor(ih * 0.72), Math.ceil(iw * 0.42), Math.ceil(ih * 0.28), 800, true), name: 'qr_br_bw.png' },
+    { c: makeCropCanvas(0, Math.floor(ih * 0.72), iw, Math.ceil(ih * 0.28), 1400, true), name: 'bottom_bw.png' }
+  ];
+
+  // Stage 1: Bundled local jsQR (instant, works identically on iOS Safari & Android Chrome)
+  for (const item of crops) {
+    const qrHit = tryJsQrPortal(item.c);
+    if (qrHit) return qrHit;
+  }
+
+  // Stage 2: Native hardware BarcodeDetector on crops
+  for (const item of crops) {
+    const detHit = await tryNativeDetectorPortal(item.c);
+    if (detHit) return detHit;
+  }
+
+  // Stage 3: Fallback ke Html5Qrcode untuk Kartu Member lama yang hanya punya Barcode garis (tanpa QR)
+  await ensurePortalLib('html5qrcode');
+  if (window.Html5Qrcode) {
+    let hiddenHost = document.getElementById('portalHiddenDecoderHost');
+    if (!hiddenHost) {
+      hiddenHost = document.createElement('div');
+      hiddenHost.id = 'portalHiddenDecoderHost';
+      hiddenHost.style.display = 'none';
+      document.body.appendChild(hiddenHost);
+    }
+    const formats = window.Html5QrcodeSupportedFormats ? [
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.EAN_13
+    ] : undefined;
+    const scanner = new Html5Qrcode('portalHiddenDecoderHost', {
+      formatsToSupport: formats,
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+      verbose: false
+    });
+    try { return await scanner.scanFile(file, false); } catch (e) {}
+    for (const item of crops.slice(0, 4)) {
+      const pngFile = await canvasToPngFilePortal(item.c, item.name);
+      if (!pngFile) continue;
+      try { return await scanner.scanFile(pngFile, false); } catch (e) {}
+    }
+  }
+
+  throw new Error('NOT_FOUND');
+}
+
+async function handleGalleryPhotoPick(file) {
+  if (!file) return;
+  closePortalScannerModal();
+  setVerifyAlert('');
+  setScanFeedback('info', '⏳ Sedang membaca kode dari foto Kartu Member...');
+  try {
+    const decoded = await decodeMemberCardFromGalleryFile(file);
+    applyDecodedMemberCode(decoded, 'Foto Kartu di Galeri');
   } catch (err) {
-    clearTimeout(timer);
-    setCloudChip('offline', 'Cek Koneksi Internet');
-    throw err;
+    if (err && err.message === 'HEIC_UNSUPPORTED') {
+      setScanFeedback('warn', 'Foto format HEIC (iPhone) belum terbaca langsung. Coba screenshot Kartu Member-nya lalu pilih gambar screenshot tersebut, atau ketik kodenya di bawah ya.');
+    } else {
+      setScanFeedback('warn', 'Kode QR / Barcode belum terbaca dari foto ini. Pastikan foto Kartu Member terang & tidak terpotong di bagian bawah, atau ketik kodenya di bawah ya.');
+    }
   }
 }
 
@@ -249,10 +647,12 @@ function switchPortalTab(tab) {
 
   if (activePortalTab === 'jadwal' && verifiedStudent) {
     renderPortalTournaments();
+  } else if (activePortalTab === 'izin' && verifiedStudent) {
+    renderMyLeaves();
   }
 }
 
-/* ---------------- Render Jadwal Turnamen & Sparing + Skuad ---------------- */
+/* ---------------- Render Jadwal Turnamen & Skuad ---------------- */
 function getPositionGroupOrder(pos) {
   const p = String(pos || '').toLowerCase();
   if (p.includes('kiper') || p.includes('gawang')) return { idx: 1, label: 'Kiper' };
@@ -260,11 +660,6 @@ function getPositionGroupOrder(pos) {
   if (p.includes('gelandang') || p.includes('midfielder')) return { idx: 3, label: 'Gelandang' };
   if (p.includes('penyerang') || p.includes('striker')) return { idx: 4, label: 'Penyerang' };
   return { idx: 5, label: 'Pemain' };
-}
-
-function getTournamentPlayerRole(trn, studentId) {
-  if (trn && trn.squadRoles && trn.squadRoles[studentId] === 'cadangan') return 'cadangan';
-  return 'inti';
 }
 
 function sortPlayersByPosAndName(players) {
@@ -276,13 +671,11 @@ function sortPlayersByPosAndName(players) {
 }
 
 function renderPortalTournaments() {
-  if (!verifiedStudent || !cachedCloudState) return;
-  const myKu = getStudentKu(verifiedStudent);
-  const allTournaments = Array.isArray(cachedCloudState.tournaments) ? cachedCloudState.tournaments : [];
-  const allStudents = Array.isArray(cachedCloudState.students) ? cachedCloudState.students : [];
-  const todayStr = new Date().toISOString().slice(0, 10);
+  if (!verifiedStudent) return;
+  const myKu = verifiedStudent.ku || 'KU-12';
+  const allTournaments = Array.isArray(portalTournaments) ? portalTournaments : [];
+  const todayStr = getLocalYmd();
 
-  // Urutkan jadwal terdekat dulu, lalu yang sudah lewat
   const sorted = [...allTournaments].sort((a, b) => {
     const aPast = a.date && a.date < todayStr ? 1 : 0;
     const bPast = b.date && b.date < todayStr ? 1 : 0;
@@ -293,7 +686,6 @@ function renderPortalTournaments() {
   const myKuEvents = sorted.filter(t => t && (t.ku === myKu || t.ku === 'ALL'));
   const visibleEvents = showAllKuTournaments ? sorted : myKuEvents;
 
-  // Update count badge & scope buttons
   const countBadge = document.getElementById('portalTabJadwalCount');
   if (countBadge) {
     const upcomingMyKu = myKuEvents.filter(t => !t.date || t.date >= todayStr).length;
@@ -316,17 +708,18 @@ function renderPortalTournaments() {
     listEl.innerHTML = `
       <div class="trn-empty-box">
         <div class="trn-empty-title">Belum Ada Jadwal Turnamen / Sparing untuk ${escapeHtml(showAllKuTournaments ? 'Semua KU' : myKu)}</div>
-        <p class="trn-empty-desc">Begitu pelatih merilis jadwal turnamen atau sparing untuk ${escapeHtml(myKu)}, jadwal dan daftar lengkap tim (Pemain Inti &amp; Cadangan) akan otomatis muncul di sini.</p>
+        <p class="trn-empty-desc">Begitu pelatih mengumumkan jadwal turnamen atau sparing untuk ${escapeHtml(myKu)}, daftar lengkap tim (Pemain Inti &amp; Cadangan) langsung muncul di sini.</p>
       </div>
     `;
     return;
   }
 
   listEl.innerHTML = visibleEvents.map(trn => {
-    const squadIds = Array.isArray(trn.squadIds) ? trn.squadIds : [];
-    const isMeInSquad = squadIds.includes(verifiedStudent.id);
-    const myRole = isMeInSquad ? getTournamentPlayerRole(trn, verifiedStudent.id) : '';
-    const hasSquadList = squadIds.length > 0;
+    const squadList = Array.isArray(trn.squad) ? trn.squad : [];
+    const myEntry = squadList.find(p => p && p.id === verifiedStudent.id);
+    const isMeInSquad = Boolean(myEntry);
+    const myRole = myEntry ? myEntry.role : '';
+    const hasSquadList = squadList.length > 0;
     const isSparing = trn.type === 'Sparing';
     const isPast = trn.date && trn.date < todayStr;
     const kuLabel = trn.ku === 'ALL' ? 'Semua KU' : trn.ku;
@@ -342,27 +735,14 @@ function renderPortalTournaments() {
       bannerText = '★ KAMU MASUK TIM — PEMAIN INTI!';
     } else if (hasSquadList && (trn.ku === myKu || trn.ku === 'ALL')) {
       bannerClass = 'is-out';
-      bannerText = 'Belum masuk daftar tim kali ini — Tetap semangat latihan!';
+      bannerText = 'Belum masuk daftar tim kali ini — Tetap semangat latihan ya!';
     } else if (hasSquadList) {
       bannerClass = 'is-out';
       bannerText = `Jadwal khusus ${kuLabel}`;
     }
 
-    // Kumpulkan semua anggota tim & pisahkan Pemain Inti vs Cadangan
-    const squadEntries = squadIds
-      .map(id => {
-        const st = allStudents.find(s => s.id === id);
-        if (!st) return null;
-        return { student: st, role: getTournamentPlayerRole(trn, id) };
-      })
-      .filter(Boolean);
-
-    const intiPlayers = sortPlayersByPosAndName(
-      squadEntries.filter(x => x.role !== 'cadangan').map(x => x.student)
-    );
-    const cadanganPlayers = sortPlayersByPosAndName(
-      squadEntries.filter(x => x.role === 'cadangan').map(x => x.student)
-    );
+    const intiPlayers = sortPlayersByPosAndName(squadList.filter(p => p && p.role !== 'cadangan'));
+    const cadanganPlayers = sortPlayersByPosAndName(squadList.filter(p => p && p.role === 'cadangan'));
 
     const renderPlayerChip = (st, roleType) => {
       const isMe = st.id === verifiedStudent.id;
@@ -381,7 +761,7 @@ function renderPortalTournaments() {
     };
 
     let squadHtml = `<p class="field-hint">Daftar pemain yang berangkat sedang disiapkan oleh pelatih.</p>`;
-    if (squadEntries.length > 0) {
+    if (squadList.length > 0) {
       const sections = [];
       if (intiPlayers.length > 0) {
         sections.push(`
@@ -413,14 +793,14 @@ function renderPortalTournaments() {
     }
 
     const teamHeadingText = isMeInSquad
-      ? `Daftar Lengkap Tim Kamu (${squadEntries.length} Pemain • ${intiPlayers.length} Inti, ${cadanganPlayers.length} Cadangan)`
-      : `Daftar Lengkap Tim Pertandingan (${squadEntries.length} Pemain${squadEntries.length > 0 ? ` • ${intiPlayers.length} Inti, ${cadanganPlayers.length} Cadangan` : ''})`;
+      ? `Daftar Lengkap Tim Kamu (${squadList.length} Pemain • ${intiPlayers.length} Inti, ${cadanganPlayers.length} Cadangan)`
+      : `Daftar Lengkap Tim Pertandingan (${squadList.length} Pemain${squadList.length > 0 ? ` • ${intiPlayers.length} Inti, ${cadanganPlayers.length} Cadangan` : ''})`;
 
     return `
       <article class="trn-card ${isMeInSquad ? 'is-selected-me' : ''}">
         <div class="trn-status-banner ${bannerClass}">
           <span>${escapeHtml(bannerText)}</span>
-          ${isPast ? '<span style="opacity:0.8;font-size:0.7rem;">SELESAI</span>' : ''}
+          ${isPast ? '<span style="opacity:0.85;font-size:0.75rem;">SELESAI</span>' : ''}
         </div>
         <div class="trn-card-body">
           <div class="trn-card-badges">
@@ -431,9 +811,9 @@ function renderPortalTournaments() {
           <h3 class="trn-card-title">${escapeHtml(trn.title)}</h3>
 
           <div class="trn-meta-box">
-            <div class="trn-meta-row"><strong>Tanggal:</strong> <span>${dayName ? escapeHtml(dayName) + ', ' : ''}${escapeHtml(formatDateId(trn.date))}${trn.time ? ' • ' + escapeHtml(trn.time) : ''}</span></div>
-            <div class="trn-meta-row"><strong>Lokasi:</strong> <span>${escapeHtml(trn.location || '-')}</span></div>
-            ${trn.notes ? `<div class="trn-meta-row"><strong>Catatan:</strong> <span>${escapeHtml(trn.notes)}</span></div>` : ''}
+            <div class="trn-meta-row"><strong>📅 Tanggal:</strong> <span>${dayName ? escapeHtml(dayName) + ', ' : ''}${escapeHtml(formatDateId(trn.date))}${trn.time ? ' • ' + escapeHtml(trn.time) : ''}</span></div>
+            <div class="trn-meta-row"><strong>📍 Lokasi:</strong> <span>${escapeHtml(trn.location || '-')}</span></div>
+            ${trn.notes ? `<div class="trn-meta-row"><strong>📝 Catatan:</strong> <span>${escapeHtml(trn.notes)}</span></div>` : ''}
           </div>
 
           <div class="trn-squad-block">
@@ -446,62 +826,82 @@ function renderPortalTournaments() {
   }).join('');
 }
 
-/* ---------------- Verifikasi Kode Member + Tanggal Lahir ---------------- */
-function findVerifiedStudentInData(data, rawCode, dob) {
-  const normCode = normalizeMemberCode(rawCode);
-  const activeStudents = (data.students || []).filter(s => !s.lulus);
-  const codeDigits = normCode.replace(/\D/g, '');
-
-  const matchedByCode = activeStudents.find(s => {
-    const sCode = normalizeMemberCode(s.memberNo);
-    if (sCode === normCode) return true;
-    if (codeDigits && codeDigits.length >= 4 && sCode.endsWith(codeDigits)) return true;
-    return false;
-  });
-
-  if (!matchedByCode) {
-    return { ok: false, error: `Kode Member "${normCode}" tidak ditemukan di daftar siswa aktif. Pastikan penulisan sesuai Kartu Member atau hubungi Admin.` };
+/* ---------------- Render Riwayat Izin Saya ---------------- */
+function renderMyLeaves() {
+  const listEl = document.getElementById('portalMyLeavesList');
+  if (!listEl) return;
+  if (!Array.isArray(portalMyLeaves) || portalMyLeaves.length === 0) {
+    listEl.innerHTML = `<p class="field-hint" style="margin:0;">Belum ada riwayat pengajuan izin yang terkirim.</p>`;
+    return;
   }
-  if (!matchedByCode.tglLahir) {
-    return { ok: false, error: 'Tanggal lahir untuk member ini belum dilengkapi di data akademi. Silakan hubungi Admin via WhatsApp agar dilengkapi terlebih dahulu.' };
-  }
-  if (String(matchedByCode.tglLahir).trim() !== String(dob).trim()) {
-    return { ok: false, error: 'Tanggal lahir tidak cocok dengan Kode Member tersebut. Periksa kembali tanggal lahir sesuai pendaftaran.' };
-  }
-  return { ok: true, student: matchedByCode };
+  listEl.innerHTML = portalMyLeaves.map(r => {
+    const isApproved = r.status === 'approved';
+    const badgeText = isApproved
+      ? `✅ Tercatat di Absensi${r.approvedWeek ? ` (Minggu ke-${r.approvedWeek} • Sesi ${r.approvedSession || 1})` : ''}`
+      : '⏳ Menunggu Dibaca Pelatih';
+    const icon = r.type === 'S' ? '🤒' : '✋';
+    return `
+      <div class="my-leave-item ${isApproved ? 'is-approved' : ''}">
+        <div class="my-leave-top">
+          <span class="my-leave-meta">${icon} ${escapeHtml(r.typeLabel || 'Izin')} • ${escapeHtml(formatDateId(r.date))} (${escapeHtml(r.sessionDay || ('Sesi ' + (r.sessionIndex || 1)))})</span>
+          <span class="my-leave-status ${isApproved ? 'is-approved' : 'is-pending'}">${escapeHtml(badgeText)}</span>
+        </div>
+        <p class="my-leave-reason">"${escapeHtml(r.reason || '-')}"</p>
+      </div>
+    `;
+  }).join('');
 }
 
-function showVerifiedStudentUI(st) {
-  verifiedStudent = st;
-  const ku = getStudentKu(st);
+/* ---------------- Tampilkan Portal Terverifikasi ---------------- */
+function applyVerifiedPortalPayload(res, rememberMe) {
+  verifiedStudent = res.student;
+  portalTournaments = Array.isArray(res.tournaments) ? res.tournaments : [];
+  portalMyLeaves = Array.isArray(res.myLeaves) ? res.myLeaves : [];
+  if (res.settings) applyPortalSettings(res.settings);
+
+  if (res.portalToken) {
+    if (rememberMe) savePortalToken(res.portalToken);
+    else activePortalToken = res.portalToken;
+  }
 
   document.getElementById('verifyStepCard').classList.add('is-hidden');
   document.getElementById('leaveFormStepWrap').classList.remove('is-hidden');
 
   const avatarInner = document.getElementById('verifiedAvatarInner');
-  if (st.foto) {
-    avatarInner.innerHTML = `<img src="${st.foto}" alt="${escapeHtml(st.nama)}" />`;
+  const safeFoto = safePhotoUrl(verifiedStudent.foto);
+  if (safeFoto) {
+    avatarInner.innerHTML = `<img src="${safeFoto}" alt="${escapeHtml(verifiedStudent.nama)}" />`;
   } else {
-    avatarInner.textContent = `#${st.no || 'BU'}`;
+    avatarInner.textContent = `#${verifiedStudent.no || 'BU'}`;
   }
 
-  document.getElementById('verifiedName').textContent = st.nama;
-  document.getElementById('verifiedKuPos').textContent = `${ku} • ${st.posisi || 'Pemain'}`;
-  document.getElementById('verifiedCode').textContent = st.memberNo;
+  document.getElementById('verifiedName').textContent = verifiedStudent.nama || '-';
+  document.getElementById('verifiedKuPos').textContent = `${verifiedStudent.ku || 'KU-12'} • ${verifiedStudent.posisi || 'Pemain'}`;
+  document.getElementById('verifiedCode').textContent = verifiedStudent.memberNo || '-';
 
+  setCloudChip('connected', '✓ Terhubung');
   setLeaveAlert('');
   populateSessionOptions();
   renderPortalTournaments();
+  renderMyLeaves();
   switchPortalTab(activePortalTab);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function resetToVerifyStep(clearSaved = true) {
+  const prevTok = activePortalToken;
   verifiedStudent = null;
-  if (clearSaved) clearRememberedMember();
+  portalTournaments = [];
+  portalMyLeaves = [];
+  if (clearSaved) {
+    if (prevTok) portalApiPost({ action: 'portal_logout', portalToken: prevTok }, 8000).catch(() => {});
+    savePortalToken('');
+  }
   document.getElementById('leaveForm').reset();
-  const today = new Date().toISOString().slice(0, 10);
-  document.getElementById('inputLeaveDate').value = today;
+  const today = getLocalYmd();
+  const dateInp = document.getElementById('inputLeaveDate');
+  if (dateInp) dateInp.value = today;
+  syncQuickDateChips(today);
   autoMatchSessionByDate(today);
   setVerifyAlert('');
   setLeaveAlert('');
@@ -512,101 +912,12 @@ function resetToVerifyStep(clearSaved = true) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ---------------- Submit Izin ke Cloud (Turbo v2 Atomic 0.3KB + Fallback v1 Aman) ---------------- */
-async function submitLeaveToCloud(leaveRecord) {
-  // JALUR TURBO v2: Kirim HANYA 0.3 KB data izin langsung ke server (< 1 detik!) tanpa unduh ulang seluruh database!
-  if (serverApiVersion >= 2) {
-    const atomicPayload = JSON.stringify({
-      action: 'submit_leave',
-      leave: leaveRecord
-    });
-    try {
-      const res = await fetch(LEAVE_CONFIG.SYNC_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: atomicPayload
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const resJson = JSON.parse((await res.text()) || '{}');
-      if (resJson && resJson.ok === false) {
-        throw new Error(resJson.error || 'Gagal menyimpan pengajuan izin di server.');
-      }
-    } catch (postErr) {
-      if (postErr && String(postErr.message || '').includes('Gagal menyimpan')) throw postErr;
-      await fetch(LEAVE_CONFIG.SYNC_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: atomicPayload
-      });
-    }
-    return true;
-  }
-
-  // FALLBACK v1 AMAN (sebelum Apps Script diperbarui ke v2)
-  const cloudState = await fetchCloudState(true);
-
-  // SAFETY GUARD: Pastikan data aplikasi valid sebelum POST
-  if (!cloudState || !Array.isArray(cloudState.students) || !cloudState.settings) {
-    throw new Error('Database aplikasi belum siap menerima pengajuan izin.');
-  }
-
-  if (!Array.isArray(cloudState.leaveRequests)) {
-    cloudState.leaveRequests = [];
-  }
-  if (!Array.isArray(cloudState.activityLog)) {
-    cloudState.activityLog = [];
-  }
-
-  const isDuplicate = cloudState.leaveRequests.some(item =>
-    item.status === 'pending' &&
-    item.studentId === leaveRecord.studentId &&
-    item.date === leaveRecord.date &&
-    item.type === leaveRecord.type
-  );
-  if (!isDuplicate) {
-    cloudState.leaveRequests.unshift(leaveRecord);
-  }
-
-  const now = new Date();
-  const ts = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  cloudState.activityLog.unshift({
-    time: ts,
-    user: 'Pengajuan Izin Siswa',
-    action: `${leaveRecord.typeLabel}: ${leaveRecord.nama} (${leaveRecord.ku} • ${leaveRecord.memberNo}) tgl ${formatDateId(leaveRecord.date)}`
-  });
-  if (cloudState.activityLog.length > 50) {
-    cloudState.activityLog = cloudState.activityLog.slice(0, 50);
-  }
-
-  const payload = JSON.stringify(cloudState);
-  try {
-    const res = await fetch(LEAVE_CONFIG.SYNC_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: payload
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-  } catch (postErr) {
-    await fetch(LEAVE_CONFIG.SYNC_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: payload
-    });
-  }
-
-  return true;
-}
-
 function renderSuccessScreen(rec) {
   lastSubmittedLeave = rec;
   document.getElementById('leaveMainSection').classList.add('is-hidden');
   document.getElementById('successSection').classList.remove('is-hidden');
 
-  document.getElementById('successLeaveCode').textContent = rec.leaveCode;
+  document.getElementById('successLeaveCode').textContent = rec.leaveCode || '-';
   document.getElementById('successLeaveNama').textContent = `${rec.nama} (${rec.ku})`;
   document.getElementById('successLeaveMemberNo').textContent = rec.memberNo;
   document.getElementById('successLeaveType').textContent = rec.typeLabel;
@@ -619,31 +930,81 @@ function renderSuccessScreen(rec) {
 /* ---------------- Init & Event Listeners ---------------- */
 document.addEventListener('DOMContentLoaded', async () => {
   const footerYear = document.getElementById('footerYear');
-  if (footerYear) footerYear.textContent = String(new Date().getFullYear());
+  if (footerYear) footerYear.textContent = String(getLocalYear());
 
-  // Baca parameter tab awal dari URL (?tab=izin atau ?tab=jadwal)
+  initDobDropdowns();
+
+  // Baca parameter URL (?tab=izin|jadwal dan ?code=BUFA-XXXXXX dari scan QR Kartu Member!)
+  let urlCode = '';
   try {
     const params = new URLSearchParams(window.location.search);
     const tabParam = (params.get('tab') || '').toLowerCase();
     if (tabParam === 'izin') activePortalTab = 'izin';
     else activePortalTab = 'jadwal';
+    urlCode = extractMemberCodeFromScan(params.get('code') || params.get('member') || '');
   } catch (e) {
     activePortalTab = 'jadwal';
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  if (urlCode) {
+    const codeInp = document.getElementById('inputMemberCode');
+    if (codeInp) codeInp.value = urlCode;
+    setScanFeedback('success', `✨ Kode Member ${urlCode} otomatis terisi dari QR Kartu Member! Tinggal pilih Tanggal Lahir ya.`);
+  }
+
+  const today = getLocalYmd();
   const dateInput = document.getElementById('inputLeaveDate');
   if (dateInput) {
     dateInput.value = today;
-    dateInput.addEventListener('change', e => autoMatchSessionByDate(e.target.value));
+    syncQuickDateChips(today);
+    dateInput.addEventListener('change', e => {
+      syncQuickDateChips(e.target.value);
+      autoMatchSessionByDate(e.target.value);
+    });
   }
+
+  // Tombol Cepat Tanggal Latihan (Hari Ini / Besok / Pilih Tanggal Lain)
+  document.getElementById('btnDateToday')?.addEventListener('click', () => {
+    const t = getLocalYmd();
+    if (dateInput) dateInput.value = t;
+    syncQuickDateChips(t);
+    autoMatchSessionByDate(t);
+  });
+  document.getElementById('btnDateTomorrow')?.addEventListener('click', () => {
+    const tm = addDaysYmd(getLocalYmd(), 1);
+    if (dateInput) dateInput.value = tm;
+    syncQuickDateChips(tm);
+    autoMatchSessionByDate(tm);
+  });
+  document.getElementById('btnDateCustom')?.addEventListener('click', () => {
+    if (dateInput) {
+      dateInput.focus();
+      if (typeof dateInput.showPicker === 'function') {
+        try { dateInput.showPicker(); } catch (e) {}
+      }
+    }
+  });
 
   populateSessionOptions();
 
-  // Bind portal tab switcher
+  // Scan Kamera & Pilih Foto Kartu dari Galeri HP
+  document.getElementById('btnScanCardCamera')?.addEventListener('click', openPortalCameraScanner);
+  document.getElementById('btnClosePortalScanner')?.addEventListener('click', closePortalScannerModal);
+  document.getElementById('btnCancelPortalScanner')?.addEventListener('click', closePortalScannerModal);
+
+  ['portalCardPhotoInput', 'portalCardPhotoInputModal'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', async e => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (file) await handleGalleryPhotoPick(file);
+    });
+  });
+
+  // Tab Switcher & Scope Filter
   document.getElementById('btnPortalTabJadwal').addEventListener('click', () => switchPortalTab('jadwal'));
   document.getElementById('btnPortalTabIzin').addEventListener('click', () => switchPortalTab('izin'));
-
   document.getElementById('btnScopeMyKu').addEventListener('click', () => {
     showAllKuTournaments = false;
     renderPortalTournaments();
@@ -652,35 +1013,47 @@ document.addEventListener('DOMContentLoaded', async () => {
     showAllKuTournaments = true;
     renderPortalTournaments();
   });
+
   document.getElementById('btnRefreshPortalData').addEventListener('click', async () => {
-    showToast('Memuat jadwal terbaru...');
+    if (!activePortalToken) {
+      showToast('Masuk ulang terlebih dahulu untuk menyegarkan data.');
+      return;
+    }
+    showToast('Memuat jadwal & status izin terbaru...');
     try {
-      await fetchCloudState();
-      if (verifiedStudent) {
-        const refreshed = (cachedCloudState.students || []).find(s => s.id === verifiedStudent.id);
-        if (refreshed) verifiedStudent = refreshed;
-        renderPortalTournaments();
+      const res = await portalApiPost({ action: 'portal_verify', portalToken: activePortalToken }, 35000);
+      if (res && res.ok === true && res.student) {
+        applyVerifiedPortalPayload(res, Boolean(loadSavedPortalToken()));
+        showToast('Jadwal & skuad terbaru berhasil dimuat!');
+      } else if (res && res.portalExpired) {
+        resetToVerifyStep(true);
+        setVerifyAlert('Sesi Anda sudah berakhir. Silakan masuk lagi dengan Kartu Member & Tanggal Lahir.');
+      } else {
+        showToast((res && res.error) || 'Gagal memuat ulang data.');
       }
-      showToast('Jadwal & skuad terbaru berhasil dimuat!');
     } catch (e) {
-      showToast('Gagal memuat ulang, cek koneksi internet.');
+      showToast(friendlyError(e, 'Gagal memuat ulang, cek koneksi internet ya.'));
     }
   });
 
-  // Muat data siswa di latar belakang + auto-masuk jika sebelumnya mencentang "Ingat di HP ini"
-  const remembered = loadRememberedMember();
-  fetchCloudState()
-    .then(data => {
-      if (remembered && !verifiedStudent) {
-        const res = findVerifiedStudentInData(data, remembered.memberNo, remembered.dob);
-        if (res.ok) {
-          showVerifiedStudentUI(res.student);
+  // Muat info publik ringan (WA Admin & hari latihan) + Auto-Masuk jika ada portalToken tersimpan
+  fetchPublicInfo();
+  const savedToken = loadSavedPortalToken();
+  if (savedToken && !urlCode) {
+    setCloudChip('loading', 'Masuk otomatis...');
+    portalApiPost({ action: 'portal_verify', portalToken: savedToken }, 30000)
+      .then(res => {
+        if (res && res.ok === true && res.student && !verifiedStudent) {
+          applyVerifiedPortalPayload(res, true);
+        } else if (res && res.portalExpired) {
+          savePortalToken('');
+          setCloudChip('connected', '✓ Siap');
         }
-      }
-    })
-    .catch(() => {});
+      })
+      .catch(() => setCloudChip('connected', '✓ Siap'));
+  }
 
-  // Form Step 1: Verifikasi Kode Member + Tanggal Lahir
+  // Form Step 1: Verifikasi Server-Side (Kode Member + Tanggal Lahir)
   const verifyForm = document.getElementById('verifyMemberForm');
   const btnVerify = document.getElementById('btnVerifyMember');
 
@@ -690,43 +1063,48 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const rawCode = document.getElementById('inputMemberCode').value;
     const normCode = normalizeMemberCode(rawCode);
-    const dob = document.getElementById('inputMemberDob').value;
-    const rememberChecked = document.getElementById('chkRememberMember')?.checked;
+    const dob = getSelectedDobYmd();
+    const rememberChecked = Boolean(document.getElementById('chkRememberMember')?.checked);
 
     if (!normCode || normCode.length < 5) {
-      setVerifyAlert('Mohon masukkan Kode Member yang tertera pada Kartu Member (contoh: BUFA-104821).');
+      setVerifyAlert('Masukkan Kode Member dari Kartu Member (atau scan / pilih foto kartunya di atas) ya.');
       document.getElementById('inputMemberCode').focus();
       return;
     }
 
     if (!dob) {
-      setVerifyAlert('Mohon masukkan Tanggal Lahir siswa untuk verifikasi keamanan.');
-      document.getElementById('inputMemberDob').focus();
+      setVerifyAlert('Pilih Tanggal, Bulan, dan Tahun Lahir anak dengan lengkap dulu ya.');
+      const firstEmpty = !document.getElementById('dobDay').value ? 'dobDay'
+        : (!document.getElementById('dobMonth').value ? 'dobMonth' : 'dobYear');
+      document.getElementById(firstEmpty)?.focus();
       return;
     }
 
     const origText = btnVerify.textContent;
     btnVerify.disabled = true;
-    btnVerify.textContent = 'Memeriksa Data Member...';
+    btnVerify.textContent = '⏳ Memeriksa Kartu Member...';
 
     try {
-      const data = cachedCloudState || await fetchCloudState();
-      const result = findVerifiedStudentInData(data, normCode, dob);
-      if (!result.ok) {
-        setVerifyAlert(result.error);
+      const res = await portalApiPost({
+        action: 'portal_verify',
+        memberNo: normCode,
+        dob
+      }, 40000);
+
+      if (res && res.ok === true && res.student) {
+        applyVerifiedPortalPayload(res, rememberChecked);
+        showToast(`Selamat datang, ${res.student.nama}! ⚽`);
         return;
       }
 
-      if (rememberChecked) {
-        saveRememberedMember(result.student.memberNo, dob);
+      const rawErr = (res && res.error) ? String(res.error) : '';
+      if (rawErr.toLowerCase().includes('payload tidak dikenali')) {
+        setVerifyAlert('Server akademi sedang diperbarui oleh Admin. Hubungi Admin lewat WhatsApp jika kendala berlanjut.');
       } else {
-        clearRememberedMember();
+        setVerifyAlert(rawErr || 'Kode Member atau Tanggal Lahir belum cocok. Coba periksa lagi ya.');
       }
-
-      showVerifiedStudentUI(result.student);
-      showToast(`Selamat datang, ${result.student.nama}!`);
     } catch (err) {
-      setVerifyAlert(`Gagal terhubung ke server akademi (${err.message || 'koneksi terputus'}). Coba beberapa saat lagi atau hubungi Admin via WhatsApp.`);
+      setVerifyAlert(friendlyError(err, 'Belum bisa tersambung ke server akademi. Periksa sinyal internet lalu coba lagi ya.'));
     } finally {
       btnVerify.disabled = false;
       btnVerify.textContent = origText;
@@ -735,7 +1113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('btnChangeMember').addEventListener('click', () => resetToVerifyStep(true));
 
-  // Form Step 2: Kirim Pengajuan Izin
+  // Form Step 2: Kirim Pengajuan Izin (Strict JSON — Zero Fake Success!)
   const leaveForm = document.getElementById('leaveForm');
   const btnSubmitLeave = document.getElementById('btnSubmitLeave');
 
@@ -743,7 +1121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault();
     setLeaveAlert('');
 
-    if (!verifiedStudent) {
+    if (!verifiedStudent || !activePortalToken) {
       resetToVerifyStep(false);
       return;
     }
@@ -755,52 +1133,58 @@ document.addEventListener('DOMContentLoaded', async () => {
     const reasonVal = document.getElementById('inputLeaveReason').value.trim();
 
     if (typeVal !== 'I' && typeVal !== 'S') {
-      setLeaveAlert('Mohon pilih jenis ketidakhadiran: Izin atau Sakit.');
+      setLeaveAlert('Pilih dulu jenis ketidakhadiran: Izin atau Sakit.');
       return;
     }
 
     if (!dateVal) {
-      setLeaveAlert('Mohon pilih tanggal latihan yang tidak dapat diikuti.');
+      setLeaveAlert('Pilih tanggal latihan yang tidak bisa diikuti.');
       document.getElementById('inputLeaveDate').focus();
       return;
     }
 
     if (reasonVal.length < 3) {
-      setLeaveAlert('Mohon tuliskan alasan singkat ketidakhadiran (minimal 3 karakter).');
+      setLeaveAlert('Tulis alasan singkat minimal 3 huruf ya.');
       document.getElementById('inputLeaveReason').focus();
       return;
     }
 
-    const leaveCode = `IZIN-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
-    const leaveRecord = {
-      id: 'izin_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      leaveCode,
-      studentId: verifiedStudent.id,
-      memberNo: verifiedStudent.memberNo,
-      nama: verifiedStudent.nama,
-      ku: getStudentKu(verifiedStudent),
-      posisi: verifiedStudent.posisi || '',
-      no: verifiedStudent.no || '',
-      type: typeVal,
-      typeLabel: typeVal === 'S' ? 'Sakit' : 'Izin',
-      date: dateVal,
-      sessionIndex: sessVal,
-      sessionDay: sessionDays[sessVal - 1] || `Sesi ${sessVal}`,
-      reason: reasonVal,
-      status: 'pending',
-      submittedAt: new Date().toISOString()
-    };
-
     const origHtml = btnSubmitLeave.innerHTML;
     btnSubmitLeave.disabled = true;
-    btnSubmitLeave.textContent = 'Mengirim Pengajuan Izin ke Pelatih...';
+    btnSubmitLeave.textContent = '⏳ Mengirim ke Pelatih...';
 
     try {
-      await submitLeaveToCloud(leaveRecord);
-      renderSuccessScreen(leaveRecord);
-      showToast('Pengajuan izin berhasil dikirim ke Pelatih!');
+      const res = await portalApiPost({
+        action: 'submit_leave',
+        portalToken: activePortalToken,
+        leave: {
+          type: typeVal,
+          date: dateVal,
+          sessionIndex: sessVal,
+          reason: reasonVal
+        }
+      }, 40000);
+
+      if (res && res.portalExpired) {
+        resetToVerifyStep(true);
+        setVerifyAlert('Sesi Anda sudah berakhir. Silakan masuk ulang lalu kirim izin lagi ya.');
+        return;
+      }
+
+      if (!res || res.ok !== true || !res.leave) {
+        setLeaveAlert((res && res.error) || 'Pengajuan izin belum berhasil tersimpan. Coba kirim ulang ya.');
+        return;
+      }
+
+      const savedLeave = res.leave;
+      if (!res.duplicate) {
+        portalMyLeaves.unshift(savedLeave);
+      }
+      renderMyLeaves();
+      renderSuccessScreen(savedLeave);
+      showToast('Pengajuan izin berhasil diterima Pelatih! ✓');
     } catch (err) {
-      setLeaveAlert(`Pengajuan belum berhasil dikirim (${err.message || 'koneksi terputus'}). Silakan coba kirim ulang atau kabari Admin via WhatsApp.`);
+      setLeaveAlert(friendlyError(err, 'Pengajuan izin belum terkirim karena koneksi terputus. Coba kirim lagi saat sinyal stabil ya.'));
     } finally {
       btnSubmitLeave.disabled = false;
       btnSubmitLeave.innerHTML = origHtml;
@@ -824,11 +1208,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('btnBackToPortalFromSuccess').addEventListener('click', () => {
     document.getElementById('leaveForm').reset();
-    document.getElementById('inputLeaveDate').value = new Date().toISOString().slice(0, 10);
-    autoMatchSessionByDate(document.getElementById('inputLeaveDate').value);
+    const t = getLocalYmd();
+    document.getElementById('inputLeaveDate').value = t;
+    syncQuickDateChips(t);
+    autoMatchSessionByDate(t);
     document.getElementById('successSection').classList.add('is-hidden');
     document.getElementById('leaveMainSection').classList.remove('is-hidden');
-    switchPortalTab('jadwal');
+    switchPortalTab('izin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 });

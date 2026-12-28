@@ -2,15 +2,22 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal Siswa — Jadwal Turnamen &amp; Pengajuan Izin | Badung United FA</title>
-  <meta name="description" content="Portal Siswa Badung United Football Academy: cek jadwal turnamen &amp; sparing sesuai KU, lihat daftar pemain terpilih, dan ajukan izin latihan dengan Kode Member." />
-  <link rel="icon" type="image/png" href="assets/logo-badung-united.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Portal Siswa — Jadwal Turnamen &amp; Izin | Badung United FA</title>
+  <meta name="description" content="Portal Siswa Badung United Football Academy: cek jadwal turnamen &amp; sparing sesuai KU, lihat daftar pemain terpilih, dan ajukan izin latihan dengan Kartu Member." />
+  <meta name="theme-color" content="#043927" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Portal BUFA" />
+  <link rel="manifest" href="manifest-portal.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/daftar.css" />
   <link rel="stylesheet" href="assets/izin.css" />
+  <script src="assets/pwa-install.js" defer></script>
 </head>
 <body>
   <!-- Header / Hero Banner -->
@@ -32,29 +39,32 @@
     <div class="hero-inner">
       <nav class="hero-topbar" aria-label="Navigasi Portal Siswa">
         <a href="izin.html" class="brand-lockup">
-          <img src="assets/logo-badung-united.png" alt="Logo Badung United FC" class="brand-crest" />
+          <img src="assets/logo-128.webp" alt="Logo Badung United FC" class="brand-crest" width="46" height="46" />
           <div>
             <div class="brand-text-title">BADUNG UNITED</div>
-            <div class="brand-text-sub">Football Academy</div>
+            <div class="brand-text-sub">Portal Siswa &amp; Orang Tua</div>
           </div>
         </a>
 
         <div class="topbar-actions">
+          <button type="button" data-pwa-install-btn class="btn-topbar-install" title="Pasang di Layar Utama HP">
+            📲 Pasang App
+          </button>
           <a href="daftar.html" class="btn-topbar-admin">Daftar Baru</a>
           <button type="button" id="btnTopbarHelp" data-wa-help class="btn-topbar-help">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
             </svg>
-            Hubungi Admin
+            Admin WA
           </button>
         </div>
       </nav>
 
       <div class="hero-body">
-        <div class="hero-eyebrow">Portal Satu Pintu — Siswa &amp; Orang Tua</div>
-        <h1 class="hero-title">Jadwal Turnamen &amp; Pengajuan Izin</h1>
+        <div class="hero-eyebrow">Portal Satu Pintu — Mudah untuk Anak &amp; Orang Tua</div>
+        <h1 class="hero-title">⚽ Jadwal Tim &amp; ✋ Izin Latihan</h1>
         <p class="hero-subtitle">
-          Cukup masuk <strong>1 kali</strong> dengan <strong>Kode Member</strong> (<code>BUFA-XXXXXX</code>) dan <strong>Tanggal Lahir</strong> untuk melihat jadwal turnamen/sparing sesuai KU, siapa yang masuk skuad main, serta mengajukan izin latihan.
+          Masuk cukup <strong>1 kali</strong> pakai <strong>Kartu Member</strong> (scan kamera, pilih foto kartu dari galeri HP, atau ketik kodenya) dan <strong>Tanggal Lahir</strong>.
         </p>
       </div>
     </div>
@@ -62,63 +72,113 @@
 
   <main class="page-main">
     <section id="leaveMainSection" class="leave-shell">
-      <!-- STEP 1: Verifikasi Kode Member + Tanggal Lahir -->
+      <!-- PWA Install Banner (Tambahkan ke Layar Utama HP) -->
+      <div data-pwa-install-banner class="pwa-install-banner">
+        <div class="pwa-banner-left">
+          <img src="assets/icons/icon-192.png" alt="Ikon Badung United" class="pwa-banner-icon" width="48" height="48" />
+          <div class="pwa-banner-text">
+            <strong>Pasang di Layar Utama HP</strong>
+            <span>Buka jadwal turnamen &amp; izin 1 ketuk seperti aplikasi biasa!</span>
+          </div>
+        </div>
+        <div class="pwa-banner-actions">
+          <button type="button" data-pwa-install-btn class="btn-pwa-primary">📲 Pasang</button>
+          <button type="button" data-pwa-dismiss class="btn-pwa-close" aria-label="Tutup banner">✕</button>
+        </div>
+      </div>
+
+      <!-- STEP 1: Verifikasi Kartu Member + Tanggal Lahir -->
       <div id="verifyStepCard" class="form-card">
         <div class="form-card-header">
           <div>
             <h2 class="form-card-title">Masuk dengan Kartu Member</h2>
-            <p class="form-card-desc">Nama siswa, KU, jadwal turnamen, dan form izin langsung otomatis menyesuaikan.</p>
+            <p class="form-card-desc">Scan kartu, pilih foto kartu dari galeri HP, atau ketik kode di bawah.</p>
           </div>
-          <span id="cloudStatusChip" class="cloud-status-chip">Menghubungkan...</span>
+          <span id="cloudStatusChip" class="cloud-status-chip">Siap</span>
         </div>
 
         <form id="verifyMemberForm" class="form-body" novalidate>
           <div id="verifyAlertBox" class="form-alert is-error is-hidden" role="alert"></div>
+          <div id="scanFeedbackBox" class="scan-feedback-box is-hidden" role="status"></div>
 
-          <div class="field-grid">
-            <div class="field-group">
-              <label for="inputMemberCode" class="field-label">
-                <span>Kode Member (di Kartu Member) <span class="req-star">*</span></span>
+          <!-- 3 Cara Mudah Isi Kode Member: Kamera, Galeri HP, atau Ketik Manual -->
+          <div class="field-group">
+            <label for="inputMemberCode" class="field-label">
+              <span>1. Kode Member (di Kartu Member) <span class="req-star">*</span></span>
+            </label>
+
+            <div class="card-scan-actions">
+              <button type="button" id="btnScanCardCamera" class="btn-card-action is-camera">
+                <span class="btn-action-emoji" aria-hidden="true">📷</span>
+                <span class="btn-action-copy">
+                  <strong>Scan Kartu (Kamera)</strong>
+                  <small>Arahkan ke QR / Barcode</small>
+                </span>
+              </button>
+
+              <label for="portalCardPhotoInput" class="btn-card-action is-gallery">
+                <span class="btn-action-emoji" aria-hidden="true">🖼️</span>
+                <span class="btn-action-copy">
+                  <strong>Pilih Foto Kartu (Galeri)</strong>
+                  <small>Ambil dari penyimpanan HP</small>
+                </span>
+                <input id="portalCardPhotoInput" type="file" accept="image/*" class="sr-only-input" />
               </label>
-              <input
-                id="inputMemberCode"
-                name="memberCode"
-                type="text"
-                required
-                autocomplete="off"
-                placeholder="Contoh: BUFA-104821"
-                class="field-input member-code-input"
-              />
-              <p class="field-hint">Tulis lengkap <strong>BUFA-XXXXXX</strong> atau angka belakangnya.</p>
             </div>
 
-            <div class="field-group">
-              <label for="inputMemberDob" class="field-label">
-                <span>Tanggal Lahir Siswa <span class="req-star">*</span></span>
-              </label>
-              <input
-                id="inputMemberDob"
-                name="dob"
-                type="date"
-                required
-                class="field-input"
-              />
-              <p class="field-hint">Pengaman ringan agar hanya siswa/orang tua yang bisa mengakses.</p>
+            <div class="manual-code-divider"><span>atau ketik kode manual di bawah</span></div>
+
+            <input
+              id="inputMemberCode"
+              name="memberCode"
+              type="text"
+              required
+              autocomplete="off"
+              autocapitalize="characters"
+              placeholder="Contoh: BUFA-000012"
+              class="field-input member-code-input"
+            />
+            <p class="field-hint">Boleh tulis lengkap <strong>BUFA-000012</strong> atau cukup angka belakangnya saja.</p>
+          </div>
+
+          <!-- 3 Pilihan Besar untuk Tanggal Lahir (Ramah Anak & Orang Tua) -->
+          <div class="field-group">
+            <span class="field-label">2. Tanggal Lahir Siswa <span class="req-star">*</span></span>
+            <div class="dob-triple-grid">
+              <div class="dob-col">
+                <label for="dobDay" class="dob-sub-label">Tanggal</label>
+                <select id="dobDay" name="dobDay" required class="field-input dob-select">
+                  <option value="">Tgl</option>
+                </select>
+              </div>
+              <div class="dob-col">
+                <label for="dobMonth" class="dob-sub-label">Bulan</label>
+                <select id="dobMonth" name="dobMonth" required class="field-input dob-select">
+                  <option value="">Bulan</option>
+                </select>
+              </div>
+              <div class="dob-col">
+                <label for="dobYear" class="dob-sub-label">Tahun</label>
+                <select id="dobYear" name="dobYear" required class="field-input dob-select">
+                  <option value="">Tahun</option>
+                </select>
+              </div>
             </div>
+            <p class="field-hint">Pilih tanggal, bulan, dan tahun lahir anak sesuai saat pendaftaran.</p>
           </div>
 
           <label class="remember-row">
             <input id="chkRememberMember" type="checkbox" checked />
-            <span>Ingat saya di HP ini (besok langsung masuk tanpa ketik kode lagi)</span>
+            <span>Ingat saya di HP ini (besok tinggal buka tanpa isi kode lagi)</span>
           </label>
 
           <button type="submit" id="btnVerifyMember" class="btn-verify-member">
-            Masuk Portal Siswa
+            ⚽ Masuk Portal Siswa
           </button>
         </form>
       </div>
 
-      <!-- STEP 2: Portal Siswa Terverifikasi (2 Tombol Besar: Jadwal Turnamen & Ajukan Izin) -->
+      <!-- STEP 2: Portal Siswa Terverifikasi -->
       <div id="leaveFormStepWrap" class="is-hidden" style="display: flex; flex-direction: column; gap: 18px;">
         <!-- Kartu Identitas Terverifikasi -->
         <div class="verified-player-card">
@@ -127,7 +187,7 @@
               <div id="verifiedAvatarInner" class="verified-avatar-inner">#BU</div>
             </div>
             <div class="verified-player-info">
-              <span class="verified-badge">Member Terverifikasi</span>
+              <span class="verified-badge">✓ Member Aktif</span>
               <div id="verifiedName" class="verified-player-name">—</div>
               <div class="verified-player-meta">
                 <span id="verifiedKuPos">—</span> • <span id="verifiedCode" class="verified-player-code">BUFA-000000</span>
@@ -140,11 +200,11 @@
         <!-- 2 Tombol Besar Menu Utama Siswa -->
         <div class="portal-tab-grid" role="tablist" aria-label="Menu Portal Siswa">
           <button type="button" id="btnPortalTabJadwal" role="tab" class="portal-tab-btn is-active">
-            <span>Jadwal Turnamen &amp; Skuad</span>
+            <span>⚽ Jadwal &amp; Skuad Tim</span>
             <span id="portalTabJadwalCount" class="portal-tab-count">0</span>
           </button>
           <button type="button" id="btnPortalTabIzin" role="tab" class="portal-tab-btn">
-            <span>Ajukan Izin Latihan</span>
+            <span>✋ Ajukan Izin Latihan</span>
           </button>
         </div>
 
@@ -155,19 +215,19 @@
               <button type="button" id="btnScopeMyKu" class="trn-ku-scope-btn is-active">Khusus KU Saya</button>
               <button type="button" id="btnScopeAllKu" class="trn-ku-scope-btn">Lihat Semua KU</button>
             </div>
-            <button type="button" id="btnRefreshPortalData" class="trn-ku-scope-btn">Segarkan Jadwal</button>
+            <button type="button" id="btnRefreshPortalData" class="trn-ku-scope-btn">🔄 Segarkan</button>
           </div>
 
           <div id="portalTournamentList" class="trn-cards-stack"></div>
         </div>
 
-        <!-- PANEL 2: AJUKAN IZIN LATIHAN -->
-        <div id="portalTabIzin" class="is-hidden">
+        <!-- PANEL 2: AJUKAN IZIN LATIHAN + RIWAYAT IZIN SAYA -->
+        <div id="portalTabIzin" class="is-hidden" style="display: flex; flex-direction: column; gap: 16px;">
           <div class="form-card">
             <div class="form-card-header">
               <div>
                 <h2 class="form-card-title">Formulir Pengajuan Izin Latihan</h2>
-                <p class="form-card-desc">Isi jenis ketidakhadiran, tanggal latihan, dan alasan singkat (tanpa upload bukti).</p>
+                <p class="form-card-desc">Cukup 3 langkah mudah (tanpa perlu upload foto surat).</p>
               </div>
             </div>
 
@@ -175,57 +235,60 @@
               <div id="leaveAlertBox" class="form-alert is-error is-hidden" role="alert"></div>
 
               <div class="field-group">
-                <span class="field-label">Jenis Ketidakhadiran <span class="req-star">*</span></span>
+                <span class="field-label">1. Pilih Jenis Ketidakhadiran <span class="req-star">*</span></span>
                 <div class="leave-type-grid" role="radiogroup" aria-label="Jenis ketidakhadiran">
                   <label class="leave-type-option">
                     <input type="radio" name="leaveType" id="typeIzin" value="I" checked required />
                     <span class="leave-type-card">
-                      <span class="leave-type-tag is-izin">Kode: I</span>
+                      <span class="leave-type-tag is-izin">✋ Izin</span>
                       <span class="leave-type-title">Izin</span>
-                      <span class="leave-type-desc">Acara keluarga, kegiatan sekolah, atau keperluan penting lainnya.</span>
+                      <span class="leave-type-desc">Acara keluarga, kegiatan sekolah, atau keperluan penting.</span>
                     </span>
                   </label>
 
                   <label class="leave-type-option">
                     <input type="radio" name="leaveType" id="typeSakit" value="S" />
                     <span class="leave-type-card">
-                      <span class="leave-type-tag is-sakit">Kode: S</span>
+                      <span class="leave-type-tag is-sakit">🤒 Sakit</span>
                       <span class="leave-type-title">Sakit</span>
-                      <span class="leave-type-desc">Kurang enak badan, demam, cedera, atau sedang pemulihan.</span>
+                      <span class="leave-type-desc">Demam, kurang enak badan, cedera, atau pemulihan.</span>
                     </span>
                   </label>
                 </div>
               </div>
 
-              <div class="field-grid">
-                <div class="field-group">
-                  <label for="inputLeaveDate" class="field-label">
-                    <span>Tanggal Latihan <span class="req-star">*</span></span>
-                  </label>
-                  <input id="inputLeaveDate" name="leaveDate" type="date" required class="field-input" />
+              <div class="field-group">
+                <span class="field-label">2. Pilih Tanggal Latihan <span class="req-star">*</span></span>
+                <div class="quick-date-chips">
+                  <button type="button" id="btnDateToday" class="quick-date-chip is-active">Hari Ini</button>
+                  <button type="button" id="btnDateTomorrow" class="quick-date-chip">Besok</button>
+                  <button type="button" id="btnDateCustom" class="quick-date-chip">Pilih Tanggal Lain</button>
                 </div>
-
-                <div class="field-group">
-                  <label for="inputLeaveSession" class="field-label">
-                    <span>Jadwal Sesi Latihan</span>
-                  </label>
-                  <select id="inputLeaveSession" name="leaveSession" class="field-input">
-                    <option value="1">Sesi 1 (Selasa)</option>
-                    <option value="2">Sesi 2 (Kamis)</option>
-                    <option value="3">Sesi 3 (Sabtu)</option>
-                  </select>
+                <div class="field-grid" style="margin-top: 8px;">
+                  <div class="field-group">
+                    <label for="inputLeaveDate" class="dob-sub-label">Tanggal Latihan</label>
+                    <input id="inputLeaveDate" name="leaveDate" type="date" required class="field-input" />
+                  </div>
+                  <div class="field-group">
+                    <label for="inputLeaveSession" class="dob-sub-label">Jadwal Sesi</label>
+                    <select id="inputLeaveSession" name="leaveSession" class="field-input">
+                      <option value="1">Sesi 1 (Selasa)</option>
+                      <option value="2">Sesi 2 (Kamis)</option>
+                      <option value="3">Sesi 3 (Sabtu)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
               <div class="field-group">
                 <label for="inputLeaveReason" class="field-label">
-                  <span>Alasan Singkat <span class="req-star">*</span></span>
+                  <span>3. Alasan Singkat <span class="req-star">*</span></span>
                 </label>
                 <textarea
                   id="inputLeaveReason"
                   name="reason"
                   required
-                  placeholder="Contoh: Demam sejak semalam / Ada ujian sekolah / Acara keluarga di luar kota"
+                  placeholder="Contoh: Demam sejak semalam / Ada acara keluarga / Ujian sekolah"
                   class="field-textarea"
                 ></textarea>
               </div>
@@ -235,9 +298,20 @@
                   <line x1="22" y1="2" x2="11" y2="13"/>
                   <polygon points="22 2 15 22 11 13 2 9 22 2"/>
                 </svg>
-                Kirim Pengajuan Izin ke Pelatih
+                Kirim Izin ke Pelatih
               </button>
             </form>
+          </div>
+
+          <!-- Riwayat Izin Saya -->
+          <div class="form-card">
+            <div class="form-card-header">
+              <div>
+                <h3 class="form-card-title" style="font-size: 1rem;">📋 Riwayat Izin Saya</h3>
+                <p class="form-card-desc">Pantau apakah izin sudah dibaca &amp; dicatat oleh pelatih.</p>
+              </div>
+            </div>
+            <div id="portalMyLeavesList" class="my-leaves-list"></div>
           </div>
         </div>
       </div>
@@ -248,7 +322,7 @@
           <strong>Lupa Kode Member atau butuh bantuan?</strong><br />
           Hubungi Admin Badung United di <strong id="adminWaInlineText">+62 895-3868-67457</strong>.
         </div>
-        <button type="button" data-wa-help class="btn-wa-help" style="width: auto; padding: 10px 16px;">
+        <button type="button" data-wa-help class="btn-wa-help" style="width: auto; padding: 12px 18px;">
           Chat Admin via WA
         </button>
       </div>
@@ -263,7 +337,7 @@
       </div>
       <h2 class="success-title">Pengajuan Izin Terkirim!</h2>
       <p class="success-desc">
-        Pengajuan izin latihan sudah masuk ke aplikasi <strong>Pelatih Badung United</strong> dan siap dicatat otomatis ke daftar absensi.
+        Pengajuan izin latihan sudah masuk ke aplikasi <strong>Pelatih Badung United</strong> dan siap dicatat ke daftar absensi.
       </p>
 
       <div class="success-summary">
@@ -273,7 +347,7 @@
         </div>
         <div>
           <div class="summary-item-label">Status</div>
-          <div class="summary-item-val" style="color: #086344;">Terkirim ke Pelatih</div>
+          <div class="summary-item-val" style="color: #086344;">Terkirim ke Pelatih ✓</div>
         </div>
         <div>
           <div class="summary-item-label">Nama Siswa &amp; KU</div>
@@ -303,6 +377,29 @@
       </div>
     </section>
   </main>
+
+  <!-- Modal Kamera Scan Kartu Member -->
+  <div id="portalScannerModal" class="portal-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="portalScannerTitle">
+    <div class="portal-modal-card">
+      <div class="portal-modal-header">
+        <div>
+          <h3 id="portalScannerTitle">📷 Scan Kartu Member</h3>
+          <p>Arahkan kamera ke kotak QR atau Barcode di bagian bawah Kartu Member.</p>
+        </div>
+        <button type="button" id="btnClosePortalScanner" class="portal-modal-close" aria-label="Tutup kamera">✕</button>
+      </div>
+      <div id="portalQrReaderBox" class="portal-qr-box">
+        Menyiapkan kamera...
+      </div>
+      <div class="portal-modal-footer">
+        <label for="portalCardPhotoInputModal" class="btn-modal-gallery">
+          🖼️ Atau Pilih Foto Kartu dari Galeri HP
+          <input id="portalCardPhotoInputModal" type="file" accept="image/*" class="sr-only-input" />
+        </label>
+        <button type="button" id="btnCancelPortalScanner" class="btn-modal-cancel">Tutup</button>
+      </div>
+    </div>
+  </div>
 
   <footer class="site-footer">
     &copy; <span id="footerYear">2026</span> <strong>Badung United Football Academy</strong> • Portal Siswa Terintegrasi

@@ -1,24 +1,19 @@
 /* ==========================================================================
-   Badung United Football Academy — Formulir Pendaftaran Online
-   Terhubung langsung dengan aplikasi utama Bdg-united-FA (Google Apps Script)
+   Badung United Football Academy — Formulir Pendaftaran Online (v3)
+   - 3 Pilihan Besar Tanggal Lahir (Tanggal / Bulan / Tahun) + KU-6..KU-20 WITA
+   - Persetujuan Orang Tua / Wali (UU PDP) wajib dicentang
+   - Deteksi ramah foto HEIC iPhone; 0% kompresi untuk JPG/PNG/WEBP (100% HD!)
+   - Progress Bar Unggah Real-Time (XMLHttpRequest) & Validasi JSON Ketat
    ========================================================================== */
 
 const CONFIG = {
-  // Nama resmi akademi
   ACADEMY_NAME: 'Badung United Football Academy',
-
-  // URL Google Apps Script yang sama dengan aplikasi utama (index.html)
   SYNC_URL: 'https://script.google.com/macros/s/AKfycbw8lsDu7RW93wUvQaHfSeuE6ZuZUZKi8O5EcW6pPvqnOyfZYZ4-7ut5kuHdhKj-mgSqhA/exec',
-
-  // Nomor WhatsApp Admin untuk tombol bantuan & konfirmasi
   ADMIN_WA_FALLBACK: '62895386867457',
   ADMIN_WA_LABEL_PLACEHOLDER: '+62 895-3868-67457',
-
-  // Rentang Kelompok Usia (KU-6 s/d KU-20, termasuk usia ganjil)
   KU_MIN: 6,
   KU_MAX: 20,
-
-  // Pemetaan posisi sederhana -> format resmi aplikasi Bdg-united-FA
+  MAX_RAW_PHOTO_BYTES: 15 * 1024 * 1024, // ~15 MB (20 MB base64 cap di server)
   POSITION_MAP: {
     'Kiper': 'Penjaga Gawang (Kiper)',
     'Bek': 'Bek (Defender)',
@@ -27,15 +22,39 @@ const CONFIG = {
   }
 };
 
+const MONTH_NAMES_ID = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
 /* ---------------- State Halaman Pendaftaran ---------------- */
 let activeAdminWa = CONFIG.ADMIN_WA_FALLBACK;
 let croppedPhotoDataUrl = '';
 let uploadedPhotoMeta = null;
-let cloudStatus = 'checking'; // 'checking' | 'connected' | 'offline'
 let lastSubmittedRecord = null;
 let toastTimer = null;
 
 /* ---------------- Utility Helpers ---------------- */
+function getLocalYmd(dateObj = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(dateObj);
+  } catch (e) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+}
+
+function getLocalYear(dateObj = new Date()) {
+  return Number(getLocalYmd(dateObj).slice(0, 4)) || new Date().getFullYear();
+}
+
 function normalizeWaNumber(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
   if (!digits) return '';
@@ -48,6 +67,12 @@ function formatWaDisplay(raw) {
   const norm = normalizeWaNumber(raw);
   if (!norm) return '';
   return '+' + norm.replace(/^(\d{2})(\d{3})(\d{4})(\d+)$/, '$1 $2-$3-$4');
+}
+
+function formatFileSize(bytes) {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function isValidIndoPhone(raw) {
@@ -64,11 +89,7 @@ function formatDobIndonesia(dobStr) {
   return `${Number(parts[2])} ${months[mIdx] || parts[1]} ${parts[0]}`;
 }
 
-/**
- * Menghitung Kelompok Usia (KU-6 s/d KU-20, termasuk usia ganjil: KU-6, KU-7, KU-8, dst.)
- * berdasarkan tahun berjalan dikurangi tahun lahir — otomatis menyesuaikan setiap pergantian tahun.
- */
-function calculateKuInfo(dobStr, refYear = new Date().getFullYear()) {
+function calculateKuInfo(dobStr, refYear = getLocalYear()) {
   if (!dobStr) {
     return { valid: false, empty: true, age: null, ku: null, birthYear: null, refYear };
   }
@@ -93,7 +114,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 3200);
+  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 3600);
 }
 
 function showFormAlert(message, type = 'error') {
@@ -109,10 +130,25 @@ function showFormAlert(message, type = 'error') {
   box.classList.remove('is-hidden');
 }
 
+function setUploadProgress(visible, pct = 0, label = '') {
+  const wrap = document.getElementById('uploadProgressWrap');
+  const fill = document.getElementById('uploadProgressFill');
+  const lblEl = document.getElementById('uploadProgressLabel');
+  const pctEl = document.getElementById('uploadProgressPct');
+  if (!wrap) return;
+  wrap.classList.toggle('is-hidden', !visible);
+  if (visible) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (fill) fill.style.width = `${clamped}%`;
+    if (pctEl) pctEl.textContent = `${clamped}%`;
+    if (lblEl && label) lblEl.textContent = label;
+  }
+}
+
 function openAdminWhatsApp(customMessage) {
   const waNum = normalizeWaNumber(activeAdminWa);
   if (!waNum) {
-    showToast('Nomor WhatsApp Admin belum diatur (placeholder). Hubungi pengurus Badung United secara langsung atau tunggu pembaruan nomor.');
+    showToast('Nomor WhatsApp Admin belum diatur.');
     return;
   }
   const defaultMsg = `Halo Admin ${CONFIG.ACADEMY_NAME}, saya ingin bertanya mengenai pendaftaran siswa baru.`;
@@ -124,53 +160,114 @@ function updateAdminWaUI() {
   const noteEl = document.getElementById('adminPhoneNote');
   const waNum = normalizeWaNumber(activeAdminWa);
   if (!noteEl) return;
-  if (waNum) {
-    noteEl.textContent = `WhatsApp Admin: ${formatWaDisplay(waNum)}`;
-  } else {
-    noteEl.textContent = `Kontak Admin: ${CONFIG.ADMIN_WA_LABEL_PLACEHOLDER}`;
-  }
+  if (waNum) noteEl.textContent = `WhatsApp Admin: ${formatWaDisplay(waNum)}`;
+  else noteEl.textContent = `Kontak Admin: ${CONFIG.ADMIN_WA_LABEL_PLACEHOLDER}`;
 }
 
 function setCloudChip(status, text) {
-  cloudStatus = status;
   const chip = document.getElementById('cloudStatusChip');
   if (!chip) return;
   if (status === 'connected') {
     chip.className = 'cloud-status-chip';
-    chip.textContent = text || 'Terhubung ke Sistem Akademi';
+    chip.textContent = text || '✓ Siap Mendaftar';
   } else if (status === 'offline') {
     chip.className = 'cloud-status-chip is-warn';
-    chip.textContent = text || 'Koneksi Sistem Terbatas';
+    chip.textContent = text || 'Offline — Cek Internet';
   } else {
     chip.className = 'cloud-status-chip';
-    chip.textContent = text || 'Memeriksa Koneksi...';
+    chip.textContent = text || 'Menghubungkan...';
   }
 }
 
-/* ---------------- Status Siap Formulir (Tanpa Tarik Database Berat di Awal) ---------------- */
-function initCloudConnection() {
-  // Hindari mengunduh seluruh database + foto siswa saat halaman baru dibuka agar formulir langsung cepat.
-  // Sinkronisasi Cloud terbaru tetap dijalankan secara aman tepat saat tombol Kirim ditekan.
+async function fetchPublicAdminInfo() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     setCloudChip('offline', 'Offline — Cek Internet');
     return;
   }
-  setCloudChip('connected', 'Siap Mengirim ke Sistem Akademi');
+  setCloudChip('connected', '✓ Siap Mendaftar');
+  try {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(`${CONFIG.SYNC_URL}?mode=public_info`, {
+      redirect: 'follow',
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    clearTimeout(t);
+    if (!res.ok) return;
+    const data = JSON.parse((await res.text()) || '{}');
+    if (data && data.settings && data.settings.adminWaPhone && normalizeWaNumber(data.settings.adminWaPhone)) {
+      activeAdminWa = data.settings.adminWaPhone;
+      updateAdminWaUI();
+    }
+  } catch (e) {}
+}
+
+/* ---------------- 3 Big Dropdowns untuk Tanggal Lahir ---------------- */
+function initRegDobDropdowns() {
+  const daySel = document.getElementById('regDobDay');
+  const monthSel = document.getElementById('regDobMonth');
+  const yearSel = document.getElementById('regDobYear');
+  if (!daySel || !monthSel || !yearSel) return;
+
+  const curYear = getLocalYear();
+  monthSel.innerHTML = '<option value="">Bulan</option>' +
+    MONTH_NAMES_ID.map((m, idx) => `<option value="${String(idx + 1).padStart(2, '0')}">${m}</option>`).join('');
+
+  const minYear = curYear - CONFIG.KU_MAX - 2;
+  const maxYear = curYear - CONFIG.KU_MIN + 2;
+  let yHtml = '<option value="">Tahun</option>';
+  for (let y = maxYear; y >= minYear; y--) {
+    yHtml += `<option value="${y}">${y}</option>`;
+  }
+  yearSel.innerHTML = yHtml;
+
+  const refreshDays = () => {
+    const prev = daySel.value;
+    const m = Number(monthSel.value) || 1;
+    const y = Number(yearSel.value) || 2016;
+    const maxDay = new Date(y, m, 0).getDate();
+    let dHtml = '<option value="">Tgl</option>';
+    for (let d = 1; d <= maxDay; d++) {
+      const ds = String(d).padStart(2, '0');
+      dHtml += `<option value="${ds}" ${prev === ds ? 'selected' : ''}>${d}</option>`;
+    }
+    daySel.innerHTML = dHtml;
+  };
+
+  refreshDays();
+
+  const onDobChange = () => {
+    refreshKuField();
+    updateLiveCardPreview();
+  };
+
+  daySel.addEventListener('change', onDobChange);
+  monthSel.addEventListener('change', () => { refreshDays(); onDobChange(); });
+  yearSel.addEventListener('change', () => { refreshDays(); onDobChange(); });
+}
+
+function getRegDobYmd() {
+  const d = document.getElementById('regDobDay')?.value || '';
+  const m = document.getElementById('regDobMonth')?.value || '';
+  const y = document.getElementById('regDobYear')?.value || '';
+  if (!d || !m || !y) return '';
+  return `${y}-${m}-${d}`;
 }
 
 /* ---------------- Update KU Otomatis (Read-Only) ---------------- */
 function refreshKuField() {
-  const dobInput = document.getElementById('inputDob');
+  const dobVal = getRegDobYmd();
   const kuBox = document.getElementById('kuLockedBox');
   const kuDisplay = document.getElementById('kuDisplayText');
   const kuHidden = document.getElementById('inputKuAuto');
   const kuHint = document.getElementById('kuHintText');
 
-  const info = calculateKuInfo(dobInput.value);
+  const info = calculateKuInfo(dobVal);
 
   if (info.empty) {
     kuBox.className = 'ku-locked-box';
-    kuDisplay.textContent = 'Otomatis dari Tanggal Lahir';
+    kuDisplay.textContent = 'Otomatis setelah pilih Tanggal Lahir';
     kuHidden.value = '';
     kuHint.className = 'field-hint';
     kuHint.textContent = `Rentang KU-${CONFIG.KU_MIN} s/d KU-${CONFIG.KU_MAX} (termasuk usia ganjil) — otomatis menyesuaikan setiap pergantian tahun.`;
@@ -187,7 +284,7 @@ function refreshKuField() {
     } else if (info.reason === 'too_old') {
       kuHint.textContent = `Usia berdasarkan tahun lahir (${info.age} thn di ${info.refYear}) melebihi batas KU-${CONFIG.KU_MAX}. Hubungi Admin untuk informasi kelas lanjutan.`;
     } else {
-      kuHint.textContent = 'Mohon masukkan tanggal lahir yang valid.';
+      kuHint.textContent = 'Mohon pilih tanggal lahir yang valid.';
     }
     return info;
   }
@@ -201,20 +298,35 @@ function refreshKuField() {
   return info;
 }
 
-/* ---------------- Baca Foto Asli Tanpa Kompresi (Kualitas Penuh untuk ID Card) ---------------- */
+/* ---------------- Baca Foto Asli 100% Tanpa Kompresi + Deteksi HEIC iPhone ---------------- */
 function processCloseUpPhoto(file) {
   return new Promise((resolve, reject) => {
-    if (!file || !file.type.startsWith('image/')) {
-      reject(new Error('File yang dipilih harus berupa gambar (JPG/PNG/WEBP).'));
+    if (!file) {
+      reject(new Error('Belum ada foto yang dipilih.'));
       return;
     }
+    const fname = String(file.name || '').toLowerCase();
+    const ftype = String(file.type || '').toLowerCase();
+    if (fname.endsWith('.heic') || fname.endsWith('.heif') || ftype.includes('heic') || ftype.includes('heif')) {
+      reject(new Error('Foto iPhone ini berformat HEIC yang belum didukung browser. Caranya mudah: buka foto di Galeri → ambil Screenshot (atau kirim lewat WA lalu simpan) → pilih foto hasil tersebut ya!'));
+      return;
+    }
+    if (!ftype.startsWith('image/')) {
+      reject(new Error('File harus berupa gambar foto (JPG, PNG, atau WEBP).'));
+      return;
+    }
+    if (file.size > CONFIG.MAX_RAW_PHOTO_BYTES) {
+      reject(new Error(`Ukuran foto (${formatFileSize(file.size)}) melebihi batas 15 MB. Silakan pilih foto lain yang ukurannya di bawah 15 MB ya.`));
+      return;
+    }
+
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Gagal membaca file foto.'));
+    reader.onerror = () => reject(new Error('Gagal membaca file foto. Coba pilih ulang ya.'));
     reader.onload = ev => {
       const originalDataUrl = ev.target.result;
-      // Validasi bahwa file benar-benar gambar valid tanpa mengubah atau mengompresi piksel aslinya
+      // Validasi gambar tanpa mengompresi atau mengubah 1 piksel pun!
       const img = new Image();
-      img.onerror = () => reject(new Error('Format gambar tidak didukung atau rusak.'));
+      img.onerror = () => reject(new Error('Format gambar tidak terbaca. Jika memakai iPhone (HEIC), coba screenshot fotonya lalu pilih hasil screenshot tersebut ya.'));
       img.onload = () => {
         resolve({
           dataUrl: originalDataUrl,
@@ -236,12 +348,17 @@ function updatePhotoUI() {
   const thumbFrame = document.getElementById('photoThumbFrame');
   const btnRemove = document.getElementById('btnRemovePhoto');
   const cardPhotoBox = document.getElementById('previewCardPhoto');
+  const metaText = document.getElementById('photoMetaText');
 
   if (croppedPhotoDataUrl) {
     uploadBox.classList.add('has-photo');
     thumbFrame.innerHTML = `<img src="${croppedPhotoDataUrl}" alt="Pratinjau foto close-up pendaftar" />`;
     btnRemove.classList.remove('is-hidden');
     cardPhotoBox.innerHTML = `<img src="${croppedPhotoDataUrl}" alt="Foto ID Card" />`;
+    if (metaText && uploadedPhotoMeta) {
+      metaText.textContent = `✓ Foto asli siap dikirim: ${uploadedPhotoMeta.width}×${uploadedPhotoMeta.height} px • ${formatFileSize(uploadedPhotoMeta.sizeBytes)} (0% kompresi)`;
+      metaText.className = 'field-hint is-success';
+    }
   } else {
     uploadBox.classList.remove('has-photo');
     thumbFrame.innerHTML = `
@@ -253,6 +370,10 @@ function updatePhotoUI() {
         <span>3:4 FACE</span>
       </div>`;
     btnRemove.classList.add('is-hidden');
+    if (metaText) {
+      metaText.textContent = '';
+      metaText.className = 'field-hint is-hidden';
+    }
     cardPhotoBox.innerHTML = `
       <svg width="46" height="46" viewBox="0 0 64 64" fill="currentColor" style="opacity:0.75" aria-hidden="true">
         <circle cx="32" cy="22" r="12"/>
@@ -270,125 +391,61 @@ function getSelectedPositionShort() {
 
 function updateLiveCardPreview() {
   const nameVal = document.getElementById('inputNama').value.trim();
-  const dobVal = document.getElementById('inputDob').value;
+  const dobVal = getRegDobYmd();
   const kuInfo = calculateKuInfo(dobVal);
   const posShort = getSelectedPositionShort();
 
-  document.getElementById('previewCardYear').textContent = String(Math.max(2026, new Date().getFullYear()));
+  document.getElementById('previewCardYear').textContent = String(Math.max(2026, getLocalYear()));
   document.getElementById('previewCardName').textContent = nameVal ? nameVal.toUpperCase() : 'NAMA PENDAFTAR';
   document.getElementById('previewCardKu').textContent = kuInfo.valid ? kuInfo.ku : 'KU-?';
   document.getElementById('previewCardPos').textContent = posShort ? posShort.toUpperCase() : 'PILIH POSISI';
   document.getElementById('previewCardDob').textContent = dobVal ? formatDobIndonesia(dobVal) : '—';
 }
 
-/* ---------------- Submit Pendaftaran ke Cloud (Turbo v2 Atomic + Fallback v1 Aman) ---------------- */
-async function submitRegistrationToCloud(regObj) {
-  // Langkah 1: Ping cepat (?mode=ping) untuk cek apakah Apps Script sudah v2 Turbo.
-  // - Jika sudah v2: respons cuma ~35 byte (< 0.5 detik) -> langsung kirim atomic 1 foto saja!
-  // - Jika masih v1: v1 mengabaikan ?mode=ping dan mengembalikan state penuh -> langsung kita pakai ulang (tidak 2x GET!).
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90000);
-  let getRes;
-  try {
-    getRes = await fetch(`${CONFIG.SYNC_URL}?mode=ping`, { redirect: 'follow', cache: 'no-store', signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-  if (!getRes.ok) {
-    throw new Error(`Server belum merespons (HTTP ${getRes.status}).`);
-  }
-  const rawText = await getRes.text();
-  let cloudState = null;
-  try {
-    cloudState = JSON.parse(rawText || '{}');
-  } catch (e) {
-    throw new Error('Respons server tidak valid.');
-  }
+/* ---------------- Submit Pendaftaran dengan Progress Bar Real-Time (Zero Fake Success) ---------------- */
+function postRegistrationWithProgress(payloadStr, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', CONFIG.SYNC_URL, true);
+    xhr.timeout = 120000;
+    xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
 
-  // JALUR TURBO v2: Kirim HANYA 1 data pendaftar + 1 foto asli (langsung disimpan ke Google Drive HD oleh server!)
-  if (cloudState && Number(cloudState.apiVersion) >= 2) {
-    const atomicPayload = JSON.stringify({
-      action: 'submit_registration',
-      registration: regObj
-    });
-    try {
-      const postRes = await fetch(CONFIG.SYNC_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: atomicPayload
-      });
-      if (!postRes.ok) throw new Error('HTTP ' + postRes.status);
-      const resJson = JSON.parse((await postRes.text()) || '{}');
-      if (resJson && resJson.ok === false) {
-        throw new Error(resJson.error || 'Gagal menyimpan pendaftaran di server.');
-      }
-    } catch (postErr) {
-      if (postErr && String(postErr.message || '').includes('Gagal menyimpan')) throw postErr;
-      await fetch(CONFIG.SYNC_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: atomicPayload
-      });
+    if (xhr.upload && typeof onProgress === 'function') {
+      xhr.upload.onprogress = ev => {
+        if (ev.lengthComputable && ev.total > 0) {
+          const uploadPct = Math.round((ev.loaded / ev.total) * 75);
+          onProgress(Math.max(8, uploadPct), `📤 Mengunggah foto asli HD (${uploadPct}%)...`);
+        }
+      };
+      xhr.upload.onload = () => {
+        onProgress(85, '☁️ Menyimpan foto ke Google Drive & daftar ACC Admin...');
+      };
     }
-    return true;
-  }
 
-  // FALLBACK v1 AMAN: Pastikan state yang ditarik benar-benar data aplikasi (memiliki array students)
-  if (!cloudState || !Array.isArray(cloudState.students) || !cloudState.settings) {
-    throw new Error('Database aplikasi belum siap menerima pendaftaran online.');
-  }
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error(`Server mengembalikan status HTTP ${xhr.status}.`));
+        return;
+      }
+      let json = {};
+      try {
+        json = JSON.parse(xhr.responseText || '{}');
+      } catch (e) {
+        reject(new Error('Respons server tidak dapat dibaca.'));
+        return;
+      }
+      if (!json || json.ok !== true) {
+        reject(new Error((json && json.error) ? json.error : 'Pendaftaran gagal disimpan di server.'));
+        return;
+      }
+      if (typeof onProgress === 'function') onProgress(100, '✅ Pendaftaran berhasil diterima!');
+      resolve(json);
+    };
 
-  if (!Array.isArray(cloudState.pendingRegistrations)) {
-    cloudState.pendingRegistrations = [];
-  }
-  if (!Array.isArray(cloudState.activityLog)) {
-    cloudState.activityLog = [];
-  }
-
-  // Cegah duplikat identik jika tombol terklik dua kali
-  const isDuplicate = cloudState.pendingRegistrations.some(item =>
-    String(item.nama || '').trim().toLowerCase() === regObj.nama.toLowerCase() &&
-    item.tglLahir === regObj.tglLahir &&
-    item.hpOrtu === regObj.hpOrtu
-  );
-  if (!isDuplicate) {
-    cloudState.pendingRegistrations.unshift(regObj);
-  }
-
-  const now = new Date();
-  const timeStamp = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  cloudState.activityLog.unshift({
-    time: timeStamp,
-    user: 'Pendaftaran Online',
-    action: `Pendaftar baru: ${regObj.nama} (${regObj.ku} • ${regObj.posisiSingkat}) — Menunggu ACC`
+    xhr.onerror = () => reject(new Error('Sinyal internet terputus saat mengirim. Pastikan paket data/Wi-Fi stabil lalu coba kirim lagi.'));
+    xhr.ontimeout = () => reject(new Error('Waktu kirim habis karena koneksi lambat. Coba kirim ulang saat sinyal lebih kuat.'));
+    xhr.send(payloadStr);
   });
-  if (cloudState.activityLog.length > 50) {
-    cloudState.activityLog = cloudState.activityLog.slice(0, 50);
-  }
-
-  // Langkah 2 (v1): Kirim kembali state yang sudah ditambahkan pendaftar pending
-  const payload = JSON.stringify(cloudState);
-  try {
-    const postRes = await fetch(CONFIG.SYNC_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: payload
-    });
-    if (!postRes.ok) throw new Error('HTTP ' + postRes.status);
-  } catch (postErr) {
-    // Fallback no-cors (sesuai mekanisme aplikasi utama index.html)
-    await fetch(CONFIG.SYNC_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: payload
-    });
-  }
-
-  return true;
 }
 
 function renderSuccessScreen(reg) {
@@ -414,6 +471,7 @@ function resetRegistrationForm() {
   document.getElementById('inputPhoto').value = '';
   document.getElementById('sameAsParentPhone').checked = false;
   document.getElementById('inputHpSiswa').readOnly = false;
+  setUploadProgress(false);
   showFormAlert('');
   refreshKuField();
   updatePhotoUI();
@@ -425,27 +483,14 @@ function resetRegistrationForm() {
 
 /* ---------------- Bind Event Listeners ---------------- */
 document.addEventListener('DOMContentLoaded', () => {
-  // Set batasan tanggal wajar di date picker (tetap validasi ketat lewat JS)
-  const currentYear = new Date().getFullYear();
-  const dobEl = document.getElementById('inputDob');
-  dobEl.min = `${currentYear - CONFIG.KU_MAX}-01-01`;
-  dobEl.max = `${currentYear - CONFIG.KU_MIN}-12-31`;
-
-  // Footer tahun
+  const currentYear = getLocalYear();
   const footerYear = document.getElementById('footerYear');
   if (footerYear) footerYear.textContent = String(currentYear);
 
+  initRegDobDropdowns();
+
   // Live updates
   document.getElementById('inputNama').addEventListener('input', updateLiveCardPreview);
-  dobEl.addEventListener('input', () => {
-    refreshKuField();
-    updateLiveCardPreview();
-  });
-  dobEl.addEventListener('change', () => {
-    refreshKuField();
-    updateLiveCardPreview();
-  });
-
   document.querySelectorAll('input[name="posisi"]').forEach(radio => {
     radio.addEventListener('change', updateLiveCardPreview);
   });
@@ -465,12 +510,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   hpOrtuInput.addEventListener('input', () => {
-    if (samePhoneCheckbox.checked) {
-      hpSiswaInput.value = hpOrtuInput.value;
-    }
+    if (samePhoneCheckbox.checked) hpSiswaInput.value = hpOrtuInput.value;
   });
 
-  // Upload Foto Close-Up (klik atau drag-and-drop) — tanpa kompresi
+  // Upload Foto Close-Up (klik atau drag-and-drop) — 100% tanpa kompresi
   const photoInput = document.getElementById('inputPhoto');
   const uploadArea = document.getElementById('photoUploadArea');
 
@@ -488,9 +531,10 @@ document.addEventListener('DOMContentLoaded', () => {
         sizeBytes: meta.sizeBytes
       };
       updatePhotoUI();
-      showToast(`Foto asli dimuat tanpa kompresi (${meta.width}×${meta.height} px).`);
+      showToast(`Foto asli dimuat tanpa kompresi (${meta.width}×${meta.height} px)!`);
     } catch (err) {
-      showFormAlert(err.message || 'Gagal memproses foto. Coba pilih foto lain.');
+      showFormAlert(err.message || 'Gagal memproses foto. Coba pilih foto lain ya.');
+      photoInput.value = '';
     }
   }
 
@@ -546,26 +590,29 @@ document.addEventListener('DOMContentLoaded', () => {
     showFormAlert('');
 
     const nama = document.getElementById('inputNama').value.trim();
-    const tglLahir = dobEl.value;
+    const tglLahir = getRegDobYmd();
     const kuInfo = refreshKuField();
     const posShort = getSelectedPositionShort();
     const hpOrtu = hpOrtuInput.value.trim();
     const hpSiswa = hpSiswaInput.value.trim();
+    const consentChecked = Boolean(document.getElementById('chkParentConsent')?.checked);
 
     if (nama.length < 2) {
-      showFormAlert('Mohon masukkan nama lengkap pendaftar terlebih dahulu.');
+      showFormAlert('Mohon masukkan nama lengkap anak terlebih dahulu.');
       document.getElementById('inputNama').focus();
       return;
     }
 
     if (!tglLahir || !kuInfo.valid) {
-      showFormAlert(`Tanggal lahir harus berada dalam rentang KU-${CONFIG.KU_MIN} s/d KU-${CONFIG.KU_MAX}. Jika usia di luar rentang tersebut, silakan hubungi Admin via WhatsApp.`);
-      dobEl.focus();
+      showFormAlert(`Pilih Tanggal, Bulan, dan Tahun Lahir anak (rentang KU-${CONFIG.KU_MIN} s/d KU-${CONFIG.KU_MAX}). Hubungi Admin via WhatsApp jika di luar rentang tersebut.`);
+      const firstEmpty = !document.getElementById('regDobDay').value ? 'regDobDay'
+        : (!document.getElementById('regDobMonth').value ? 'regDobMonth' : 'regDobYear');
+      document.getElementById(firstEmpty)?.focus();
       return;
     }
 
     if (!posShort || !CONFIG.POSITION_MAP[posShort]) {
-      showFormAlert('Mohon pilih posisi bermain yang diinginkan di tim (Kiper, Bek, Gelandang, atau Penyerang).');
+      showFormAlert('Mohon pilih posisi bermain yang diinginkan (Kiper, Bek, Gelandang, atau Penyerang).');
       return;
     }
 
@@ -576,21 +623,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!isValidIndoPhone(hpSiswa)) {
-      showFormAlert('Mohon masukkan nomor telepon pendaftar (atau centang "Sama dengan No. WA Orang Tua" jika anak belum memiliki HP).');
+      showFormAlert('Mohon masukkan nomor telepon anak (atau centang "Anak belum punya HP").');
       hpSiswaInput.focus();
       return;
     }
 
     if (!croppedPhotoDataUrl) {
-      showFormAlert('Mohon unggah foto close-up wajah pendaftar terlebih dahulu untuk pembuatan Kartu Member / ID Card.');
+      showFormAlert('Mohon unggah foto close-up wajah anak terlebih dahulu untuk Kartu Member / ID Card.');
       uploadArea.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
-    const regCode = `REG-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    if (!consentChecked) {
+      showFormAlert('Mohon centang kotak Persetujuan Orang Tua / Wali sebelum mengirim pendaftaran.');
+      document.getElementById('chkParentConsent')?.focus();
+      return;
+    }
+
     const regRecord = {
-      id: 'reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      regCode,
       nama,
       tglLahir,
       ku: kuInfo.ku,
@@ -600,22 +650,35 @@ document.addEventListener('DOMContentLoaded', () => {
       hpOrtu,
       foto: croppedPhotoDataUrl,
       fotoMeta: uploadedPhotoMeta,
-      status: 'pending',
-      submittedAt: new Date().toISOString()
+      parentConsent: true
     };
 
     const originalBtnHtml = submitBtn.innerHTML;
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Mengirim Pendaftaran ke Sistem Badung United...';
+    submitBtn.textContent = '⏳ Mengirim Pendaftaran...';
+    setUploadProgress(true, 6, '⏳ Menyiapkan foto asli HD...');
 
     try {
-      await submitRegistrationToCloud(regRecord);
-      setCloudChip('connected', 'Data Terkirim ke Aplikasi');
-      renderSuccessScreen(regRecord);
+      const payloadStr = JSON.stringify({
+        action: 'submit_registration',
+        registration: regRecord
+      });
+      const resJson = await postRegistrationWithProgress(payloadStr, (pct, lbl) => {
+        setUploadProgress(true, pct, lbl);
+      });
+
+      const finalReg = {
+        ...regRecord,
+        regCode: resJson.regCode || `REG-${getLocalYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`
+      };
+
+      setCloudChip('connected', '✓ Data Terkirim');
+      renderSuccessScreen(finalReg);
       showToast('Pendaftaran berhasil dikirim! Menunggu ACC Admin.');
     } catch (err) {
+      setUploadProgress(false);
       showFormAlert(
-        `Pendaftaran belum berhasil dikirim ke server (${err.message || 'koneksi terputus'}). Silakan periksa internet Anda dan coba klik kirim lagi, atau hubungi Admin via WhatsApp.`
+        `Pendaftaran belum berhasil terkirim: ${err.message || 'koneksi terputus'}. Silakan coba kirim lagi atau chat Admin via WhatsApp.`
       );
     } finally {
       submitBtn.disabled = false;
@@ -628,5 +691,5 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshKuField();
   updatePhotoUI();
   updateLiveCardPreview();
-  initCloudConnection();
+  fetchPublicAdminInfo();
 });

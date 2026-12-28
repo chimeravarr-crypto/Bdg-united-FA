@@ -2,14 +2,21 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Pendaftaran Siswa Baru — Badung United Football Academy</title>
   <meta name="description" content="Formulir pendaftaran resmi Sekolah Sepak Bola Badung United Football Academy untuk KU-6 hingga KU-20, terintegrasi dengan sistem verifikasi Admin dan Kartu Member." />
-  <link rel="icon" type="image/png" href="assets/logo-badung-united.png" />
+  <meta name="theme-color" content="#043927" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Daftar BUFA" />
+  <link rel="manifest" href="manifest-daftar.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/daftar.css" />
+  <script src="assets/pwa-install.js" defer></script>
 </head>
 <body>
   <!-- Header / Hero Banner -->
@@ -33,7 +40,7 @@
     <div class="hero-inner">
       <nav class="hero-topbar" aria-label="Navigasi pendaftaran">
         <a href="daftar.html" class="brand-lockup">
-          <img src="assets/logo-badung-united.png" alt="Logo Badung United FC" class="brand-crest" />
+          <img src="assets/logo-128.webp" alt="Logo Badung United FC" class="brand-crest" width="48" height="48" />
           <div>
             <div class="brand-text-title">BADUNG UNITED</div>
             <div class="brand-text-sub">Football Academy</div>
@@ -41,12 +48,15 @@
         </a>
 
         <div class="topbar-actions">
+          <button type="button" data-pwa-install-btn class="btn-topbar-install" title="Pasang di Layar Utama HP">
+            📲 Pasang App
+          </button>
           <a href="izin.html" id="linkLeavePortal" class="btn-topbar-admin">Portal Siswa</a>
           <button type="button" id="btnTopbarHelp" data-wa-help class="btn-topbar-help">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
             </svg>
-            Hubungi Admin
+            Admin WA
           </button>
         </div>
       </nav>
@@ -55,7 +65,7 @@
         <div class="hero-eyebrow">Pendaftaran Resmi Siswa Baru</div>
         <h1 class="hero-title">Bergabung Bersama Badung United Football Academy</h1>
         <p class="hero-subtitle">
-          Lengkapi formulir pendaftaran di bawah ini. Kelompok Usia (KU-6 s/d KU-20) terhitung otomatis sesuai tahun lahir dan data langsung masuk ke antrean verifikasi Admin untuk pembuatan Kartu Member.
+          Lengkapi formulir di bawah ini. Kelompok Usia (KU-6 s/d KU-20) terhitung otomatis sesuai tahun lahir, foto wajah disimpan <strong>100% asli tanpa kompresi</strong> untuk Kartu Member.
         </p>
         <div class="hero-meta-strip">
           <span class="hero-meta-item">
@@ -64,7 +74,7 @@
           </span>
           <span class="hero-meta-item">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg>
-            Terintegrasi Kartu Member
+            Terintegrasi Kartu Member QR
           </span>
           <span class="hero-meta-item">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -83,9 +93,9 @@
         <div class="form-card-header">
           <div>
             <h2 class="form-card-title">Formulir Pendaftaran Pemain</h2>
-            <p class="form-card-desc">Pastikan data dan foto wajah sudah benar sebelum dikirim.</p>
+            <p class="form-card-desc">Isi data anak dengan benar — mudah diisi dari HP oleh Orang Tua.</p>
           </div>
-          <span id="cloudStatusChip" class="cloud-status-chip">Menghubungkan sistem...</span>
+          <span id="cloudStatusChip" class="cloud-status-chip">✓ Siap Mendaftar</span>
         </div>
 
         <form id="registrationForm" class="form-body" novalidate>
@@ -97,7 +107,7 @@
 
           <div class="field-group">
             <label for="inputNama" class="field-label">
-              <span>Nama Lengkap Pendaftar (Anak) <span class="req-star">*</span></span>
+              <span>Nama Lengkap Anak <span class="req-star">*</span></span>
             </label>
             <input
               id="inputNama"
@@ -110,40 +120,50 @@
             />
           </div>
 
-          <div class="field-grid">
-            <div class="field-group">
-              <label for="inputDob" class="field-label">
-                <span>Tanggal Lahir <span class="req-star">*</span></span>
-              </label>
-              <input
-                id="inputDob"
-                name="tglLahir"
-                type="date"
-                required
-                class="field-input"
-              />
-            </div>
-
-            <div class="field-group">
-              <label for="inputKuAuto" class="field-label">
-                <span>Kelompok Usia (KU)</span>
-              </label>
-              <div id="kuLockedBox" class="ku-locked-box" aria-live="polite">
-                <span id="kuDisplayText" class="ku-value-display">Otomatis dari Tanggal Lahir</span>
-                <span class="ku-lock-tag">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                  </svg>
-                  Otomatis
-                </span>
+          <!-- 3 Pilihan Besar untuk Tanggal Lahir -->
+          <div class="field-group">
+            <span class="field-label">Tanggal Lahir Anak <span class="req-star">*</span></span>
+            <div class="dob-triple-grid">
+              <div class="dob-col">
+                <label for="regDobDay" class="dob-sub-label">Tanggal</label>
+                <select id="regDobDay" name="dobDay" required class="field-input dob-select">
+                  <option value="">Tgl</option>
+                </select>
               </div>
-              <input id="inputKuAuto" name="ku" type="hidden" readonly />
+              <div class="dob-col">
+                <label for="regDobMonth" class="dob-sub-label">Bulan</label>
+                <select id="regDobMonth" name="dobMonth" required class="field-input dob-select">
+                  <option value="">Bulan</option>
+                </select>
+              </div>
+              <div class="dob-col">
+                <label for="regDobYear" class="dob-sub-label">Tahun</label>
+                <select id="regDobYear" name="dobYear" required class="field-input dob-select">
+                  <option value="">Tahun</option>
+                </select>
+              </div>
             </div>
           </div>
-          <p id="kuHintText" class="field-hint" style="margin-top: -12px;">
-            Rentang KU-6 s/d KU-20 (termasuk usia ganjil) — otomatis menyesuaikan setiap pergantian tahun.
-          </p>
+
+          <div class="field-group">
+            <label for="inputKuAuto" class="field-label">
+              <span>Kelompok Usia (KU) — Terhitung Otomatis</span>
+            </label>
+            <div id="kuLockedBox" class="ku-locked-box" aria-live="polite">
+              <span id="kuDisplayText" class="ku-value-display">Otomatis setelah pilih Tanggal Lahir</span>
+              <span class="ku-lock-tag">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                Otomatis
+              </span>
+            </div>
+            <input id="inputKuAuto" name="ku" type="hidden" readonly />
+            <p id="kuHintText" class="field-hint">
+              Rentang KU-6 s/d KU-20 (termasuk usia ganjil) — otomatis menyesuaikan setiap pergantian tahun.
+            </p>
+          </div>
 
           <!-- Group 2: Posisi di Tim -->
           <div class="form-section-label">2. Posisi yang Diinginkan di Tim</div>
@@ -206,12 +226,12 @@
                 placeholder="Contoh: 081234567890"
                 class="field-input"
               />
-              <p class="field-hint">Digunakan untuk konfirmasi ACC, informasi akademi, &amp; SPP.</p>
+              <p class="field-hint">Untuk konfirmasi ACC, informasi jadwal latihan, &amp; SPP.</p>
             </div>
 
             <div class="field-group">
               <label for="inputHpSiswa" class="field-label">
-                <span>No. Telp / WA Pendaftar (Anak) <span class="req-star">*</span></span>
+                <span>No. Telp / WA Anak <span class="req-star">*</span></span>
               </label>
               <input
                 id="inputHpSiswa"
@@ -240,20 +260,42 @@
               <div class="photo-controls">
                 <div class="photo-controls-title">Unggah Foto Wajah Close-Up <span class="req-star">*</span></div>
                 <p class="photo-guidelines">
-                  Wajah terlihat jelas menghadap depan, pencahayaan terang, tanpa kacamata hitam/topi. Foto disimpan dalam <strong>kualitas asli (tanpa kompresi)</strong> agar wajah pada Kartu Member / ID Card tetap tajam.
+                  Wajah terlihat jelas menghadap depan, cahaya terang, tanpa topi/kacamata hitam. Foto disimpan <strong>100% kualitas asli tanpa kompresi</strong> agar tajam di Kartu Member!
                 </p>
                 <div class="photo-btn-row">
                   <label for="inputPhoto" class="btn-upload-photo">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
                       <circle cx="12" cy="13" r="4"/>
                     </svg>
-                    Pilih / Ambil Foto
+                    Pilih / Ambil Foto Wajah
                   </label>
                   <input id="inputPhoto" type="file" accept="image/*" class="is-hidden" />
                   <button type="button" id="btnRemovePhoto" class="btn-remove-photo is-hidden">Hapus Foto</button>
                 </div>
+                <p id="photoMetaText" class="field-hint is-hidden"></p>
               </div>
+            </div>
+          </div>
+
+          <!-- Group 5: Persetujuan Orang Tua / Wali (UU PDP) -->
+          <div class="consent-box">
+            <label class="consent-label">
+              <input id="chkParentConsent" type="checkbox" required />
+              <span>
+                <strong>Persetujuan Orang Tua / Wali:</strong> Saya menyetujui data anak (nama, tanggal lahir, nomor kontak, dan foto wajah) disimpan dan digunakan secara aman oleh <strong>Badung United Football Academy</strong> khusus untuk administrasi pendaftaran, pembuatan Kartu Member, absensi, dan jadwal tim.
+              </span>
+            </label>
+          </div>
+
+          <!-- Upload Progress Bar -->
+          <div id="uploadProgressWrap" class="upload-progress-wrap is-hidden" aria-live="polite">
+            <div class="upload-progress-head">
+              <span id="uploadProgressLabel">Mengirim pendaftaran...</span>
+              <strong id="uploadProgressPct">0%</strong>
+            </div>
+            <div class="upload-progress-track">
+              <div id="uploadProgressFill" class="upload-progress-fill" style="width: 0%;"></div>
             </div>
           </div>
 
@@ -266,7 +308,7 @@
             Kirim Pendaftaran Sekarang
           </button>
           <p class="submit-note">
-            Data pendaftaran akan masuk ke sistem Admin Badung United untuk diperiksa dan di-ACC sebelum aktif di tim.
+            Data pendaftaran akan diperiksa dan di-ACC oleh Admin Badung United sebelum aktif di tim.
           </p>
         </form>
       </div>
@@ -301,7 +343,7 @@
             <div class="id-card-content">
               <div class="id-card-top">
                 <div class="id-card-club">
-                  <img src="assets/logo-badung-united.png" alt="Logo Badung United" class="id-card-crest" />
+                  <img src="assets/logo-128.webp" alt="Logo Badung United" class="id-card-crest" width="44" height="44" />
                   <div>
                     <div class="id-card-club-name">BADUNG UNITED</div>
                     <div class="id-card-club-sub">FOOTBALL ACADEMY</div>
@@ -336,7 +378,7 @@
                   <span id="previewCardKu" class="id-card-ku-big">KU-?</span>
                   <span id="previewCardPos" class="id-card-pos-tag">PILIH POSISI</span>
                   <div class="id-card-pending-note">
-                    Nomor Member &amp; Nomor Punggung diterbitkan otomatis setelah di-ACC Admin.
+                    Kode Member, QR Portal &amp; Nomor Punggung terbit otomatis setelah di-ACC Admin.
                   </div>
                 </div>
               </div>
@@ -358,7 +400,7 @@
               </div>
             </div>
 
-            <div class="id-card-bottom-strip">ID CARD RESMI TERBIT SETELAH ACC ADMIN</div>
+            <div class="id-card-bottom-strip">KARTU MEMBER QR RESMI TERBIT SETELAH ACC ADMIN</div>
           </div>
 
           <p class="preview-caption">
@@ -370,7 +412,7 @@
         <div class="help-card">
           <h3 class="help-card-title">Ada Kebingungan Saat Mendaftar?</h3>
           <p class="help-card-text">
-            Jika Bapak/Ibu memiliki pertanyaan soal kelompok usia, jadwal latihan, atau kendala saat mengunggah foto, silakan langsung hubungi Admin Badung United.
+            Jika Bapak/Ibu memiliki pertanyaan soal kelompok usia, jadwal latihan, atau kendala unggah foto, langsung hubungi Admin Badung United.
           </p>
           <button type="button" id="btnSidebarHelp" data-wa-help class="btn-wa-help">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -392,7 +434,7 @@
       </div>
       <h2 class="success-title">Pendaftaran Berhasil Dikirim!</h2>
       <p class="success-desc">
-        Terima kasih telah mendaftar di <strong>Badung United Football Academy</strong>. Data calon siswa sudah masuk ke sistem dan sedang menunggu persetujuan (ACC) dari Admin.
+        Terima kasih telah mendaftar di <strong>Badung United Football Academy</strong>. Data &amp; foto asli HD sudah tersimpan di sistem dan sedang menunggu persetujuan (ACC) dari Admin.
       </p>
 
       <div class="success-summary">
