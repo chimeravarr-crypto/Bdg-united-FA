@@ -407,50 +407,71 @@ function updateLiveCardPreview() {
   document.getElementById('previewCardDob').textContent = dobVal ? formatDobIndonesia(dobVal) : '—';
 }
 
-/* ---------------- Submit Pendaftaran dengan Progress Bar Real-Time (Zero Fake Success) ---------------- */
-function postRegistrationWithProgress(payloadStr, onProgress) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', CONFIG.SYNC_URL, true);
-    xhr.timeout = 120000;
-    xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+/* ---------------- Submit Pendaftaran via CORS-Simple fetch() + Progress Bar ----------------
+   PENTING: Jangan pakai xhr.upload.onprogress untuk Google Apps Script karena
+   event listener pada xhr.upload memicu CORS preflight OPTIONS yang ditolak Apps Script. */
+async function postRegistrationWithProgress(payloadStr, onProgress) {
+  let pct = 12;
+  if (typeof onProgress === 'function') {
+    onProgress(pct, '📤 Mengunggah data & foto asli HD...');
+  }
 
-    if (xhr.upload && typeof onProgress === 'function') {
-      xhr.upload.onprogress = ev => {
-        if (ev.lengthComputable && ev.total > 0) {
-          const uploadPct = Math.round((ev.loaded / ev.total) * 75);
-          onProgress(Math.max(8, uploadPct), `📤 Mengunggah foto asli HD (${uploadPct}%)...`);
-        }
-      };
-      xhr.upload.onload = () => {
-        onProgress(85, '☁️ Menyimpan foto ke Google Drive & daftar ACC Admin...');
-      };
+  const progressTimer = setInterval(() => {
+    if (pct < 45) {
+      pct += 9;
+      if (typeof onProgress === 'function') onProgress(pct, '📤 Mengunggah foto asli HD (tanpa kompresi)...');
+    } else if (pct < 78) {
+      pct += 5;
+      if (typeof onProgress === 'function') onProgress(pct, '☁️ Menyimpan foto ke Google Drive...');
+    } else if (pct < 90) {
+      pct += 2;
+      if (typeof onProgress === 'function') onProgress(pct, '📋 Memasukkan ke daftar ACC Admin...');
+    }
+  }, 550);
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 120000);
+
+  try {
+    const res = await fetch(CONFIG.SYNC_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: payloadStr,
+      signal: controller.signal
+    });
+
+    if (!res.ok) {
+      throw new Error(`Server mengembalikan status HTTP ${res.status}.`);
     }
 
-    xhr.onload = () => {
-      if (xhr.status < 200 || xhr.status >= 300) {
-        reject(new Error(`Server mengembalikan status HTTP ${xhr.status}.`));
-        return;
-      }
-      let json = {};
-      try {
-        json = JSON.parse(xhr.responseText || '{}');
-      } catch (e) {
-        reject(new Error('Respons server tidak dapat dibaca.'));
-        return;
-      }
-      if (!json || json.ok !== true) {
-        reject(new Error((json && json.error) ? json.error : 'Pendaftaran gagal disimpan di server.'));
-        return;
-      }
-      if (typeof onProgress === 'function') onProgress(100, '✅ Pendaftaran berhasil diterima!');
-      resolve(json);
-    };
+    const rawText = await res.text();
+    let json = {};
+    try {
+      json = JSON.parse(rawText || '{}');
+    } catch (e) {
+      throw new Error('Respons server tidak dapat dibaca.');
+    }
 
-    xhr.onerror = () => reject(new Error('Sinyal internet terputus saat mengirim. Pastikan paket data/Wi-Fi stabil lalu coba kirim lagi.'));
-    xhr.ontimeout = () => reject(new Error('Waktu kirim habis karena koneksi lambat. Coba kirim ulang saat sinyal lebih kuat.'));
-    xhr.send(payloadStr);
-  });
+    if (!json || json.ok !== true) {
+      throw new Error((json && json.error) ? json.error : 'Pendaftaran gagal disimpan di server.');
+    }
+
+    if (typeof onProgress === 'function') onProgress(100, '✅ Pendaftaran berhasil diterima!');
+    return json;
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error('Waktu kirim habis karena koneksi lambat. Coba kirim ulang saat sinyal lebih kuat.');
+    }
+    const msg = String((err && err.message) || '');
+    if (msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('load failed') || msg.toLowerCase().includes('networkerror')) {
+      throw new Error('Sinyal internet terputus saat mengirim. Pastikan paket data/Wi-Fi stabil lalu coba kirim lagi.');
+    }
+    throw err;
+  } finally {
+    clearInterval(progressTimer);
+    clearTimeout(timeoutId);
+  }
 }
 
 function renderSuccessScreen(reg) {
