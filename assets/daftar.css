@@ -560,6 +560,95 @@ textarea {
   color: rgba(230, 244, 238, 0.8);
 }
 
+/* Jersey Size Selector Grid (Ukuran Baju Huruf: Anak & Remaja/Dewasa) */
+.jersey-size-group-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--emerald-800);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 6px;
+}
+
+.jersey-size-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.jersey-size-grid.is-kids {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.jersey-size-option {
+  position: relative;
+}
+
+.jersey-size-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.jersey-size-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 9px 6px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-primary);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.jersey-size-card:hover {
+  border-color: var(--emerald-600);
+  background: var(--emerald-50);
+  transform: translateY(-1px);
+}
+
+.jersey-size-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.jersey-size-sub {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.jersey-size-option input[type="radio"]:checked + .jersey-size-card {
+  border-color: var(--emerald-800);
+  background: linear-gradient(155deg, var(--emerald-900) 0%, var(--emerald-800) 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 18px -8px rgba(4, 51, 35, 0.45);
+}
+
+.jersey-size-option input[type="radio"]:checked + .jersey-size-card .jersey-size-title {
+  color: #ffffff;
+}
+
+.jersey-size-option input[type="radio"]:checked + .jersey-size-card .jersey-size-sub {
+  color: var(--gold-300);
+}
+
+@media (max-width: 520px) {
+  .jersey-size-grid.is-kids {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jersey-size-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .position-option input[type="radio"]:focus-visible + .position-card {
   outline: 2.5px solid var(--gold-500);
   outline-offset: 2px;

@@ -19,7 +19,8 @@ const CONFIG = {
     'Bek': 'Bek (Defender)',
     'Gelandang': 'Gelandang (Midfielder)',
     'Penyerang': 'Penyerang (Striker)'
-  }
+  },
+  JERSEY_SIZES: ['S Anak', 'M Anak', 'L Anak', 'XL Anak', 'S', 'M', 'L', 'XL', 'XXL']
 };
 
 const MONTH_NAMES_ID = [
@@ -394,6 +395,11 @@ function getSelectedPositionShort() {
   return checked ? checked.value : '';
 }
 
+function getSelectedJerseySize() {
+  const checked = document.querySelector('input[name="ukuranBaju"]:checked');
+  return checked ? checked.value : '';
+}
+
 function updateLiveCardPreview() {
   const nameVal = document.getElementById('inputNama').value.trim();
   const dobVal = getRegDobYmd();
@@ -483,7 +489,7 @@ function renderSuccessScreen(reg) {
   document.getElementById('successRegCode').textContent = reg.regCode;
   document.getElementById('successNama').textContent = reg.nama;
   document.getElementById('successKu').textContent = `${reg.ku} (${formatDobIndonesia(reg.tglLahir)})`;
-  document.getElementById('successPosisi').textContent = reg.posisi;
+  document.getElementById('successPosisi').textContent = `${reg.posisi}${reg.ukuranBaju ? ' • Baju ' + reg.ukuranBaju : ''}`;
   document.getElementById('successHpSiswa').textContent = reg.hpSiswa || '-';
   document.getElementById('successHpOrtu').textContent = reg.hpOrtu;
 
@@ -601,7 +607,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const r = lastSubmittedRecord;
-    const msg = `Halo Admin ${CONFIG.ACADEMY_NAME},\nSaya baru saja mengisi formulir pendaftaran online:\n\n• Kode: *${r.regCode}*\n• Nama: *${r.nama}*\n• Tanggal Lahir / KU: ${formatDobIndonesia(r.tglLahir)} (*${r.ku}*)\n• Posisi: ${r.posisi}\n• No. Telp Anak: ${r.hpSiswa}\n• No. WA Orang Tua: ${r.hpOrtu}\n\nMohon info proses verifikasi / ACC pendaftaran. Terima kasih!`;
+    const msg = `Halo Admin ${CONFIG.ACADEMY_NAME},\nSaya baru saja mengisi formulir pendaftaran online:\n\n• Kode: *${r.regCode}*\n• Nama: *${r.nama}*\n• Tanggal Lahir / KU: ${formatDobIndonesia(r.tglLahir)} (*${r.ku}*)\n• Posisi: ${r.posisi}\n• Ukuran Baju / Jersey: *${r.ukuranBaju || '-'}*\n• No. Telp Anak: ${r.hpSiswa}\n• No. WA Orang Tua: ${r.hpOrtu}\n\nMohon info proses verifikasi / ACC pendaftaran. Terima kasih!`;
     openAdminWhatsApp(msg);
   });
 
@@ -619,6 +625,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tglLahir = getRegDobYmd();
     const kuInfo = refreshKuField();
     const posShort = getSelectedPositionShort();
+    const ukuranBaju = getSelectedJerseySize();
     const hpOrtu = hpOrtuInput.value.trim();
     const hpSiswa = hpSiswaInput.value.trim();
     const consentChecked = Boolean(document.getElementById('chkParentConsent')?.checked);
@@ -639,6 +646,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!posShort || !CONFIG.POSITION_MAP[posShort]) {
       showFormAlert('Mohon pilih posisi bermain yang diinginkan (Kiper, Bek, Gelandang, atau Penyerang).');
+      return;
+    }
+
+    if (!ukuranBaju || !CONFIG.JERSEY_SIZES.includes(ukuranBaju)) {
+      showFormAlert('Mohon pilih ukuran baju / jersey anak terlebih dahulu.');
       return;
     }
 
@@ -672,6 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ku: kuInfo.ku,
       posisi: CONFIG.POSITION_MAP[posShort],
       posisiSingkat: posShort,
+      ukuranBaju,
       hpSiswa,
       hpOrtu,
       foto: croppedPhotoDataUrl,

@@ -6,7 +6,7 @@
    - TIDAK PERNAH meng-cache endpoint API Google Apps Script / Drive
    ========================================================================== */
 
-const CACHE_NAME = 'bufa-static-v5';
+const CACHE_NAME = 'bufa-static-v6';
 const PRECACHE_URLS = [
   './assets/pwa-install.js',
   './assets/logo-128.webp',

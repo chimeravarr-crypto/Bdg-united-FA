@@ -937,6 +937,48 @@ function renderMyLeaves() {
   }).join('');
 }
 
+const PORTAL_JERSEY_SIZES = ['S Anak', 'M Anak', 'L Anak', 'XL Anak', 'S', 'M', 'L', 'XL', 'XXL'];
+let portalJerseyEditorOpen = false;
+
+function renderPortalJerseyCard() {
+  const card = document.getElementById('portalJerseyCard');
+  const pill = document.getElementById('portalJerseySizePill');
+  const statusEl = document.getElementById('portalJerseyStatusText');
+  const toggleBtn = document.getElementById('btnTogglePortalJersey');
+  const editor = document.getElementById('portalJerseyEditor');
+  if (!card || !verifiedStudent) return;
+
+  const curSize = String(verifiedStudent.ukuranBaju || '').trim();
+  const isDone = Boolean(verifiedStudent.jerseyDone);
+  const hasSize = Boolean(curSize);
+
+  card.classList.toggle('is-empty', !hasSize);
+  if (pill) {
+    pill.textContent = hasSize ? curSize : 'Belum Diisi';
+    pill.classList.toggle('is-empty', !hasSize);
+  }
+  if (statusEl) {
+    if (!hasSize) {
+      statusEl.textContent = 'Pilih ukuran baju kamu supaya Admin tahu ukuran jersey yang harus dicetak.';
+    } else if (isDone) {
+      statusEl.textContent = '✅ Status jersey: Sudah diterima. Bisa diperbarui bila ukuran bertambah.';
+    } else {
+      statusEl.textContent = '📋 Tercatat untuk pendataan cetak jersey Badung United.';
+    }
+  }
+  if (toggleBtn) {
+    toggleBtn.textContent = portalJerseyEditorOpen
+      ? 'Tutup'
+      : (hasSize ? 'Ubah Ukuran' : '👕 Pilih Ukuran');
+  }
+  if (editor) {
+    editor.classList.toggle('is-hidden', !portalJerseyEditorOpen);
+    editor.querySelectorAll('input[name="portalUkuranBaju"]').forEach(radio => {
+      radio.checked = radio.value === curSize;
+    });
+  }
+}
+
 /* ---------------- Tampilkan Portal Terverifikasi ---------------- */
 function applyVerifiedPortalPayload(res, rememberMe) {
   verifiedStudent = res.student;
@@ -964,6 +1006,8 @@ function applyVerifiedPortalPayload(res, rememberMe) {
   document.getElementById('verifiedKuPos').textContent = `${verifiedStudent.ku || 'KU-12'} • ${verifiedStudent.posisi || 'Pemain'}`;
   document.getElementById('verifiedCode').textContent = verifiedStudent.memberNo || '-';
 
+  portalJerseyEditorOpen = false;
+  renderPortalJerseyCard();
   setCloudChip('connected', '✓ Terhubung');
   setLeaveAlert('');
   populateSessionOptions();
@@ -1275,6 +1319,81 @@ document.addEventListener('DOMContentLoaded', async () => {
       btnSubmitLeave.innerHTML = origHtml;
     }
   });
+
+  // Edit & Simpan Ukuran Baju / Jersey dari Portal Siswa
+  const btnToggleJersey = document.getElementById('btnTogglePortalJersey');
+  const btnCancelJersey = document.getElementById('btnCancelPortalJersey');
+  const btnSaveJersey = document.getElementById('btnSavePortalJersey');
+  const jerseyAlertEl = document.getElementById('portalJerseyAlert');
+
+  const setPortalJerseyAlert = msg => {
+    if (!jerseyAlertEl) return;
+    if (!msg) {
+      jerseyAlertEl.textContent = '';
+      jerseyAlertEl.classList.add('is-hidden');
+    } else {
+      jerseyAlertEl.textContent = msg;
+      jerseyAlertEl.classList.remove('is-hidden');
+    }
+  };
+
+  if (btnToggleJersey) {
+    btnToggleJersey.addEventListener('click', () => {
+      portalJerseyEditorOpen = !portalJerseyEditorOpen;
+      setPortalJerseyAlert('');
+      renderPortalJerseyCard();
+    });
+  }
+  if (btnCancelJersey) {
+    btnCancelJersey.addEventListener('click', () => {
+      portalJerseyEditorOpen = false;
+      setPortalJerseyAlert('');
+      renderPortalJerseyCard();
+    });
+  }
+  if (btnSaveJersey) {
+    btnSaveJersey.addEventListener('click', async () => {
+      if (!verifiedStudent || !activePortalToken) return;
+      setPortalJerseyAlert('');
+      const picked = document.querySelector('input[name="portalUkuranBaju"]:checked');
+      const ukuranBaju = picked ? picked.value : '';
+      if (!ukuranBaju || !PORTAL_JERSEY_SIZES.includes(ukuranBaju)) {
+        setPortalJerseyAlert('Pilih salah satu ukuran baju terlebih dahulu ya.');
+        return;
+      }
+
+      const origText = btnSaveJersey.textContent;
+      btnSaveJersey.disabled = true;
+      btnSaveJersey.textContent = '⏳ Menyimpan...';
+      try {
+        const res = await portalApiPost({
+          action: 'portal_update_jersey',
+          portalToken: activePortalToken,
+          ukuranBaju
+        }, 30000);
+
+        if (res && res.portalExpired) {
+          resetToVerifyStep(true);
+          setVerifyAlert('Sesi Anda sudah berakhir. Silakan masuk ulang untuk menyimpan ukuran baju ya.');
+          return;
+        }
+        if (!res || res.ok !== true) {
+          setPortalJerseyAlert((res && res.error) || 'Ukuran baju belum berhasil disimpan. Coba lagi ya.');
+          return;
+        }
+
+        verifiedStudent.ukuranBaju = res.ukuranBaju || ukuranBaju;
+        portalJerseyEditorOpen = false;
+        renderPortalJerseyCard();
+        showToast(`Ukuran baju "${verifiedStudent.ukuranBaju}" berhasil disimpan! 👕`);
+      } catch (err) {
+        setPortalJerseyAlert(friendlyError(err, 'Gagal menyimpan karena sinyal terputus. Coba tekan simpan lagi ya.'));
+      } finally {
+        btnSaveJersey.disabled = false;
+        btnSaveJersey.textContent = origText;
+      }
+    });
+  }
 
   // Tombol WhatsApp & Kembali ke Portal
   document.querySelectorAll('[data-wa-help]').forEach(btn => {

@@ -15,8 +15,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/daftar.css" />
-  <link rel="stylesheet" href="assets/izin.css" />
+  <link rel="stylesheet" href="assets/daftar.css?v=6" />
+  <link rel="stylesheet" href="assets/izin.css?v=6" />
   <script src="assets/pwa-install.js" defer></script>
 </head>
 <body>
@@ -195,6 +195,99 @@
             </div>
           </div>
           <button type="button" id="btnChangeMember" class="btn-change-member">Ganti Anak</button>
+        </div>
+
+        <!-- Kartu Ukuran Baju / Jersey (Bisa Diubah Anak / Orang Tua di Portal Siswa) -->
+        <div id="portalJerseyCard" class="portal-jersey-card">
+          <div class="portal-jersey-top">
+            <div>
+              <div class="portal-jersey-title">
+                <span>👕 Ukuran Jersey Saya:</span>
+                <span id="portalJerseySizePill" class="portal-jersey-pill">Belum Diisi</span>
+              </div>
+              <div id="portalJerseyStatusText" class="portal-jersey-status">Pilih ukuran baju kamu supaya Admin tahu ukuran jersey yang harus dicetak.</div>
+            </div>
+            <button type="button" id="btnTogglePortalJersey" class="btn-portal-jersey-toggle">👕 Pilih Ukuran</button>
+          </div>
+
+          <div id="portalJerseyEditor" class="portal-jersey-editor is-hidden">
+            <div id="portalJerseyAlert" class="form-alert is-hidden" role="alert"></div>
+            <div class="jersey-size-group-label">Ukuran Anak (Usia 6–12 Tahun)</div>
+            <div class="jersey-size-grid is-kids" role="radiogroup" aria-label="Ukuran jersey anak">
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="S Anak" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">S Anak</span>
+                  <span class="jersey-size-sub">±6–7 th</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="M Anak" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">M Anak</span>
+                  <span class="jersey-size-sub">±8–9 th</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="L Anak" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">L Anak</span>
+                  <span class="jersey-size-sub">±10–11 th</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="XL Anak" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">XL Anak</span>
+                  <span class="jersey-size-sub">±11–12 th</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="jersey-size-group-label">Ukuran Remaja / Dewasa</div>
+            <div class="jersey-size-grid" role="radiogroup" aria-label="Ukuran jersey remaja dan dewasa">
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="S" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">S</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="M" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">M</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="L" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">L</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="XL" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">XL</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="portalUkuranBaju" value="XXL" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">XXL</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="portal-jersey-actions">
+              <button type="button" id="btnCancelPortalJersey" class="btn-modal-cancel">Batal</button>
+              <button type="button" id="btnSavePortalJersey" class="btn-portal-jersey-save">💾 Simpan Ukuran Baju</button>
+            </div>
+          </div>
         </div>
 
         <!-- 2 Tombol Besar Menu Utama Siswa -->
@@ -407,6 +500,6 @@
 
   <div id="toastBar" class="toast-bar" role="status" aria-live="polite"></div>
 
-  <script src="assets/izin.js?v=5"></script>
+  <script src="assets/izin.js?v=6"></script>
 </body>
 </html>

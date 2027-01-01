@@ -399,12 +399,48 @@ function doPost(e) {
       });
     }
 
+    // -------- C2. UPDATE UKURAN BAJU / JERSEY DARI PORTAL SISWA (TERVERIFIKASI TOKEN) --------
+    if (action === 'portal_update_jersey') {
+      lock.waitLock(25000);
+      locked = true;
+      var stJer = loadStateObject_(true);
+      if (!stJer || !Array.isArray(stJer.students)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Database belum siap.' });
+      }
+      var jerTok = String(payload.portalToken || '').trim();
+      var jerSess = jerTok ? verifyPortalSession_(jerTok) : null;
+      var jerStu = jerSess ? findActiveStudentById_(stJer, jerSess.studentId) : null;
+      if (!jerStu) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, portalExpired: true, error: 'Verifikasi member diperlukan ulang. Silakan masuk lagi.' });
+      }
+      if (isRateLimited_('jersey_' + jerStu.id, 15, 900)) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Terlalu sering mengubah ukuran dalam waktu singkat. Coba sebentar lagi.' });
+      }
+      var cleanJerSize = sanitizeJerseySize_(payload.ukuranBaju);
+      if (!cleanJerSize) {
+        return jsonResponse_({ ok: false, apiVersion: BUFA_API_VERSION, error: 'Pilih ukuran baju yang valid (S Anak s/d XXL).' });
+      }
+      recordRateLimitHit_('jersey_' + jerStu.id, 900);
+      jerStu.ukuranBaju = cleanJerSize;
+      prependActivityLog_(stJer, 'Portal Siswa',
+        'Update ukuran jersey: ' + (jerStu.nama || '-') + ' (' + (jerStu.memberNo || '-') + ') -> ' + cleanJerSize);
+      stJer._rev = (Number(stJer._rev) || 0) + 1;
+      saveStateObject_(stJer);
+      return jsonResponse_({
+        ok: true,
+        apiVersion: BUFA_API_VERSION,
+        action: 'portal_update_jersey',
+        ukuranBaju: cleanJerSize
+      });
+    }
+
     // -------- D. SUBMIT PENDAFTARAN ONLINE (VALIDASI + ANTI-SPAM + CEK DUPLIKAT SEBELUM DRIVE) --------
     if (action === 'submit_registration' && payload.registration) {
       var rawReg = payload.registration;
       var rNama = String(rawReg.nama || '').trim().substring(0, 100);
       var rDob = String(rawReg.tglLahir || '').trim();
       var rPosShort = String(rawReg.posisiSingkat || '').trim();
+      var rUkuranBaju = sanitizeJerseySize_(rawReg.ukuranBaju);
       var rHpOrtu = String(rawReg.hpOrtu || '').trim().substring(0, 25);
       var rHpSiswa = String(rawReg.hpSiswa || '').trim().substring(0, 25);
       var rConsent = rawReg.parentConsent === true;
@@ -498,6 +534,7 @@ function doPost(e) {
         ku: rKu,
         posisi: posMap[rPosShort],
         posisiSingkat: rPosShort,
+        ukuranBaju: rUkuranBaju,
         hpSiswa: rHpSiswa,
         hpOrtu: rHpOrtu,
         foto: uploaded.viewUrl,
@@ -512,7 +549,7 @@ function doPost(e) {
 
       stReg.pendingRegistrations.unshift(cleanReg);
       prependActivityLog_(stReg, 'Pendaftaran Online',
-        'Pendaftar baru: ' + cleanReg.nama + ' (' + cleanReg.ku + ' • ' + cleanReg.posisiSingkat + ') — Menunggu ACC');
+        'Pendaftar baru: ' + cleanReg.nama + ' (' + cleanReg.ku + ' • ' + cleanReg.posisiSingkat + (rUkuranBaju ? ' • Baju ' + rUkuranBaju : '') + ') — Menunggu ACC');
       stReg._rev = (Number(stReg._rev) || 0) + 1;
       saveStateObject_(stReg);
 
@@ -786,6 +823,8 @@ function applySingleOp_(st, actor, op, actionPass, photoUpdates) {
       ku: kuClean,
       posisi: String(stuIn.posisi || 'Gelandang (Midfielder)').substring(0, 60),
       no: Math.max(0, Math.min(999, Number(stuIn.no) || 0)),
+      ukuranBaju: sanitizeJerseySize_(stuIn.ukuranBaju !== undefined ? stuIn.ukuranBaju : (existingSt ? existingSt.ukuranBaju : '')),
+      jerseyDone: stuIn.jerseyDone !== undefined ? Boolean(stuIn.jerseyDone) : Boolean(existingSt && existingSt.jerseyDone),
       alamat: String(stuIn.alamat || '').trim().substring(0, 200),
       hpOrtu: String(stuIn.hpOrtu || '').trim().substring(0, 25),
       hpSiswa: String(stuIn.hpSiswa || '').trim().substring(0, 25),
@@ -805,6 +844,30 @@ function applySingleOp_(st, actor, op, actionPass, photoUpdates) {
       st.students.push(merged);
       prependActivityLog_(st, actor.nama, 'Tambah siswa baru: ' + sNama + ' (' + finalMemberNo + ')');
     }
+    return { ok: true };
+  }
+
+  // 4b. Update Ukuran Baju / Status Jersey Cepat (Khusus Admin & Kepala Sekolah)
+  if (t === 'update_student_jersey') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat mengubah data jersey.' };
+    var jKind = String(p.targetKind || 'student');
+    var jId = String(p.targetId || '');
+    var cleanSize = sanitizeJerseySize_(p.ukuranBaju);
+    if (jKind === 'reg') {
+      var rTarget = null;
+      for (var jr = 0; jr < st.pendingRegistrations.length; jr++) {
+        if (st.pendingRegistrations[jr] && st.pendingRegistrations[jr].id === jId) { rTarget = st.pendingRegistrations[jr]; break; }
+      }
+      if (!rTarget) return { ok: false, error: 'Data pendaftar tidak ditemukan.' };
+      rTarget.ukuranBaju = cleanSize;
+      prependActivityLog_(st, actor.nama, 'Update ukuran baju pendaftar: ' + (rTarget.nama || jId) + ' -> ' + (cleanSize || 'Kosong'));
+      return { ok: true };
+    }
+    var sTarget = findStudentById_(st, jId);
+    if (!sTarget) return { ok: false, error: 'Data siswa tidak ditemukan.' };
+    if (p.ukuranBaju !== undefined) sTarget.ukuranBaju = cleanSize;
+    if (p.jerseyDone !== undefined) sTarget.jerseyDone = Boolean(p.jerseyDone);
+    prependActivityLog_(st, actor.nama, 'Update jersey ' + (sTarget.nama || jId) + ': ' + (sTarget.ukuranBaju || 'Kosong') + (sTarget.jerseyDone ? ' (Sudah diterima)' : ''));
     return { ok: true };
   }
 
@@ -891,6 +954,8 @@ function applySingleOp_(st, actor, op, actionPass, photoUpdates) {
       ku: computedKu,
       posisi: String(reg.posisi || 'Gelandang (Midfielder)').substring(0, 60),
       no: Math.max(1, Math.min(99, Number(p.jerseyNo) || 10)),
+      ukuranBaju: sanitizeJerseySize_(p.ukuranBaju || reg.ukuranBaju || ''),
+      jerseyDone: false,
       alamat: String(p.address || reg.alamat || '').trim().substring(0, 200),
       hpOrtu: String(reg.hpOrtu || '').trim().substring(0, 25),
       hpSiswa: String(reg.hpSiswa || '').trim().substring(0, 25),
@@ -1394,6 +1459,8 @@ function buildPortalResponse_(stateObj, student, portalToken) {
       memberNo: student.memberNo || '',
       ku: computeKuServer_(student.tglLahir) || student.ku || 'KU-12',
       posisi: student.posisi || '',
+      ukuranBaju: sanitizeJerseySize_(student.ukuranBaju),
+      jerseyDone: Boolean(student.jerseyDone),
       foto: isAllowedPhotoUrl_(student.foto) ? student.foto : '',
       fotoDriveId: student.fotoDriveId || ''
     },
@@ -1408,6 +1475,15 @@ function buildPortalResponse_(stateObj, student, portalToken) {
     tournaments: safeTournaments,
     myLeaves: myLeaves
   };
+}
+
+function sanitizeJerseySize_(raw) {
+  var allowed = {
+    'S Anak': true, 'M Anak': true, 'L Anak': true, 'XL Anak': true,
+    'S': true, 'M': true, 'L': true, 'XL': true, 'XXL': true
+  };
+  var val = String(raw || '').trim();
+  return allowed[val] ? val : '';
 }
 
 /* =========================== SECURITY, HASHING & SESSIONS =========================== */

@@ -280,6 +280,9 @@
         <button data-tab="siswa" class="nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
           <i data-lucide="users" class="w-4 h-4"></i> Data Siswa
         </button>
+        <button data-tab="jersey" class="nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
+          <i data-lucide="shirt" class="w-4 h-4"></i> Jersey / Baju
+        </button>
         <button data-tab="pendaftaran" data-admin-only="1" class="nav-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition">
           <i data-lucide="user-check" class="w-4 h-4"></i> Pendaftar Baru
           <span id="navPendingBadge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold leading-none">0</span>
@@ -1201,6 +1204,118 @@
         <div id="tournamentList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
       </div>
     </section>
+
+    <!-- TAB 10: JERSEY / UKURAN BAJU (LIHAT: SEMUA STAFF | EDIT: ADMIN, KEPALA SEKOLAH & PORTAL SISWA) -->
+    <section id="view-jersey" class="tab-view hidden space-y-4">
+      <div class="bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3 border border-amber-400/30 no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Rekap Ukuran Baju &amp; Cetak Seragam</div>
+            <h2 class="text-base sm:text-lg font-extrabold text-white mt-0.5">Data Ukuran Jersey Badung United</h2>
+            <p class="text-xs text-emerald-100 mt-0.5">Pantau jumlah baju per ukuran yang harus dicetak. Ukuran otomatis masuk dari <strong>Formulir Pendaftaran</strong> &amp; bisa diperbarui siswa di <strong>Portal Siswa</strong>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="btnJerseyShareWa" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold flex items-center gap-1.5 transition shadow-sm">
+              <i data-lucide="share-2" class="w-4 h-4"></i> Kirim Rekap WA
+            </button>
+            <button type="button" id="btnJerseyExportCsv" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="download" class="w-4 h-4"></i> Ekspor CSV
+            </button>
+            <button type="button" id="btnJerseyPrint" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-4 h-4"></i> Cetak Daftar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ringkasan Jumlah Cetak per Ukuran -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">Ringkasan Jumlah Cetak per Ukuran</h3>
+            <p class="text-xs text-slate-500">Klik salah satu kartu ukuran untuk menyaring daftar anak di bawah.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="jerseyTotalNeedBadge" class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-700 text-white text-xs font-extrabold">0 pcs</span>
+            <span id="jerseyMissingBadge" class="hidden inline-flex items-center px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold">0 Belum Isi</span>
+          </div>
+        </div>
+
+        <div id="jerseySummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+      </div>
+
+      <!-- Filter & Daftar Anak + Ukuran Baju -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div id="jerseyCoachNotice" class="hidden bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-600 font-medium no-print">
+          <strong>Mode Lihat Pelatih:</strong> Perubahan ukuran baju &amp; status cetak hanya bisa dilakukan oleh <strong>Admin / Kepala Sekolah</strong> atau langsung oleh anak melalui <strong>Portal Siswa</strong>.
+        </div>
+
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="jerseyFilterSource" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+              <option value="ALL">Siswa Aktif + Pendaftar Baru</option>
+              <option value="ACTIVE">Siswa Aktif Saja</option>
+              <option value="PENDING">Pendaftar Baru (Belum ACC)</option>
+            </select>
+            <select id="jerseyFilterStatus" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+              <option value="BELUM">Perlu Cetak / Belum Dapat</option>
+              <option value="ALL">Semua Status</option>
+              <option value="SUDAH">Sudah Diterima</option>
+            </select>
+            <select id="jerseyFilterKu" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+              <option value="ALL">Semua KU</option>
+              <option value="KU-6">KU-6</option>
+              <option value="KU-7">KU-7</option>
+              <option value="KU-8">KU-8</option>
+              <option value="KU-9">KU-9</option>
+              <option value="KU-10">KU-10</option>
+              <option value="KU-11">KU-11</option>
+              <option value="KU-12">KU-12</option>
+              <option value="KU-13">KU-13</option>
+              <option value="KU-14">KU-14</option>
+              <option value="KU-15">KU-15</option>
+              <option value="KU-16">KU-16</option>
+              <option value="KU-17">KU-17</option>
+              <option value="KU-18">KU-18</option>
+              <option value="KU-19">KU-19</option>
+              <option value="KU-20">KU-20</option>
+            </select>
+            <select id="jerseyFilterSize" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+              <option value="ALL">Semua Ukuran</option>
+              <option value="S Anak">S Anak</option>
+              <option value="M Anak">M Anak</option>
+              <option value="L Anak">L Anak</option>
+              <option value="XL Anak">XL Anak</option>
+              <option value="S">S</option>
+              <option value="M">M</option>
+              <option value="L">L</option>
+              <option value="XL">XL</option>
+              <option value="XXL">XXL</option>
+              <option value="BELUM_ISI">Belum Isi Ukuran</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="jerseySearchInput" type="search" placeholder="Cari nama / member ID..." class="flex-1 sm:w-64 text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <span id="jerseyListCountBadge" class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shrink-0">0 Anak</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 bg-slate-50">
+                <th class="py-2.5 px-3 font-bold">Siswa / Pendaftar</th>
+                <th class="py-2.5 px-2 font-bold">KU &amp; No</th>
+                <th class="py-2.5 px-2 font-bold">Posisi</th>
+                <th class="py-2.5 px-2 font-bold">Ukuran Baju</th>
+                <th class="py-2.5 px-3 font-bold text-right">Status Jersey</th>
+              </tr>
+            </thead>
+            <tbody id="jerseyStudentList" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Modal: Buat / Edit Jadwal Turnamen & Sparing + Pilih Skuad -->
@@ -1413,14 +1528,31 @@
             <input id="inputStudentNumber" type="number" min="1" max="99" value="10" required class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           </div>
         </div>
-        <div>
-          <label for="inputStudentPos" class="block text-xs font-semibold text-slate-600 mb-1">Posisi Bermain</label>
-          <select id="inputStudentPos" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <option value="Penyerang (Striker)">Penyerang (Striker)</option>
-            <option value="Gelandang (Midfielder)">Gelandang (Midfielder)</option>
-            <option value="Bek (Defender)">Bek (Defender)</option>
-            <option value="Penjaga Gawang (Kiper)">Penjaga Gawang (Kiper)</option>
-          </select>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="inputStudentPos" class="block text-xs font-semibold text-slate-600 mb-1">Posisi Bermain</label>
+            <select id="inputStudentPos" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Penyerang (Striker)">Penyerang (Striker)</option>
+              <option value="Gelandang (Midfielder)">Gelandang (Midfielder)</option>
+              <option value="Bek (Defender)">Bek (Defender)</option>
+              <option value="Penjaga Gawang (Kiper)">Penjaga Gawang (Kiper)</option>
+            </select>
+          </div>
+          <div>
+            <label for="inputStudentJerseySize" class="block text-xs font-semibold text-slate-600 mb-1">Ukuran Baju / Jersey</label>
+            <select id="inputStudentJerseySize" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="">— Belum Diisi —</option>
+              <option value="S Anak">S Anak (±6–7 th)</option>
+              <option value="M Anak">M Anak (±8–9 th)</option>
+              <option value="L Anak">L Anak (±10–11 th)</option>
+              <option value="XL Anak">XL Anak (±11–12 th)</option>
+              <option value="S">S (Dewasa)</option>
+              <option value="M">M (Dewasa)</option>
+              <option value="L">L (Dewasa)</option>
+              <option value="XL">XL (Dewasa)</option>
+              <option value="XXL">XXL (Dewasa)</option>
+            </select>
+          </div>
         </div>
         <div>
           <label for="inputStudentAddress" class="block text-xs font-semibold text-slate-600 mb-1">Alamat Lengkap</label>
@@ -2971,6 +3103,7 @@
       else if (tab === 'rekap') renderRekapView();
       else if (tab === 'spp') renderSppView();
       else if (tab === 'siswa') renderSiswaView();
+      else if (tab === 'jersey') renderJerseyView();
       else if (tab === 'pendaftaran') renderPendaftaranView();
       else if (tab === 'alumni') renderAlumniView();
 
@@ -4628,6 +4761,7 @@
               <span>Nilai Performa: <strong class="text-slate-900">${avg}</strong></span>
             </div>
             <div class="text-[11px] text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-2 space-y-1">
+              <div class="flex justify-between"><span>Ukuran Jersey:</span><strong class="${st.ukuranBaju ? 'text-emerald-800' : 'text-amber-700'}">${escapeHtmlSafe(st.ukuranBaju || 'Belum diisi')}${st.jerseyDone ? ' ✓' : ''}</strong></div>
               <div class="flex justify-between"><span>WA Ortu:</span><strong class="text-slate-800">${escapeHtmlSafe(st.hpOrtu || '-')}</strong></div>
               <div class="flex justify-between"><span>WA Siswa:</span><strong class="text-slate-800">${escapeHtmlSafe(st.hpSiswa || '-')}</strong></div>
               ${canViewFinance() ? `<div class="flex justify-between"><span>Tarif SPP:</span><strong class="${getStudentSpp(st) === 0 ? 'text-amber-700' : (hasCustomSpp(st) ? 'text-blue-700' : 'text-emerald-700')}">${getStudentSpp(st) === 0 ? 'Beasiswa Penuh (Rp 0)' : formatRupiah(getStudentSpp(st)) + (hasCustomSpp(st) ? ' (Khusus)' : '')}</strong></div>` : ''}
@@ -4971,6 +5105,7 @@
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
                   <span class="px-2 py-0.5 rounded-md bg-emerald-700 text-white font-bold">${escapeHtmlSafe(autoKu)}</span>
                   <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold">${safePos}</span>
+                  ${reg.ukuranBaju ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 font-bold">Baju: ${escapeHtmlSafe(reg.ukuranBaju)}</span>` : ''}
                 </div>
                 <div class="text-[11px] text-slate-600">Tgl Lahir: <strong>${formatDobId(reg.tglLahir)}</strong> • Daftar: ${formatRegTimestamp(reg.submittedAt)}</div>
               </div>
@@ -4988,10 +5123,17 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white border border-slate-200 rounded-xl p-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-white border border-slate-200 rounded-xl p-2.5">
               <div>
                 <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">No. Punggung</label>
                 <input type="number" min="1" max="99" value="${suggestedNo}" data-reg-jersey="${escapeHtmlSafe(reg.id)}" class="w-full text-xs font-bold border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ukuran Baju</label>
+                <select data-reg-size="${escapeHtmlSafe(reg.id)}" class="w-full text-xs font-bold border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="">Belum</option>
+                  ${['S Anak', 'M Anak', 'L Anak', 'XL Anak', 'S', 'M', 'L', 'XL', 'XXL'].map(sz => `<option value="${sz}" ${reg.ukuranBaju === sz ? 'selected' : ''}>${sz}</option>`).join('')}
+                </select>
               </div>
               <div class="sm:col-span-2">
                 <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Alamat (Opsional saat ACC)</label>
@@ -5045,10 +5187,12 @@
           const regId = btn.dataset.approveReg;
           const card = listEl.querySelector(`[data-reg-card="${CSS.escape(regId)}"]`);
           const jerseyEl = card ? card.querySelector(`[data-reg-jersey="${CSS.escape(regId)}"]`) : null;
+          const sizeEl = card ? card.querySelector(`[data-reg-size="${CSS.escape(regId)}"]`) : null;
           const addrEl = card ? card.querySelector(`[data-reg-address="${CSS.escape(regId)}"]`) : null;
           const jerseyNo = Math.max(1, Math.min(99, Number(jerseyEl?.value) || 10));
+          const ukuranBaju = (sizeEl?.value || '').trim();
           const address = (addrEl?.value || '').trim();
-          approvePendingRegistration(regId, jerseyNo, address);
+          approvePendingRegistration(regId, jerseyNo, address, ukuranBaju);
         });
       });
 
@@ -5057,7 +5201,7 @@
       });
     }
 
-    async function approvePendingRegistration(regId, jerseyNo, address) {
+    async function approvePendingRegistration(regId, jerseyNo, address, ukuranBaju = '') {
       if (!canViewFinance()) {
         showToast('Hanya Admin / Kepala Sekolah yang dapat meng-ACC pendaftar.');
         return;
@@ -5067,6 +5211,7 @@
       const reg = state.pendingRegistrations[idx];
       const computedKu = reg.tglLahir ? (computeKuFromDob(reg.tglLahir) || reg.ku || 'KU-12') : (reg.ku || 'KU-12');
       const newStudentId = 's_' + Date.now();
+      const finalSize = ukuranBaju || reg.ukuranBaju || '';
 
       const newStudent = {
         id: newStudentId,
@@ -5076,6 +5221,8 @@
         ku: computedKu,
         posisi: reg.posisi || 'Gelandang (Midfielder)',
         no: Number(jerseyNo) || suggestAvailableJerseyNumber(computedKu),
+        ukuranBaju: finalSize,
+        jerseyDone: false,
         alamat: address || reg.alamat || '',
         hpOrtu: reg.hpOrtu || '',
         hpSiswa: reg.hpSiswa || '',
@@ -5100,6 +5247,7 @@
         regId: reg.id,
         studentId: newStudentId,
         jerseyNo: newStudent.no,
+        ukuranBaju: finalSize,
         address: newStudent.alamat
       });
       updatePendingRegBadges();
@@ -5985,6 +6133,304 @@
       });
     }
 
+    /* ---------------- TAB 10: JERSEY / UKURAN BAJU ---------------- */
+    const JERSEY_SIZE_OPTIONS = ['S Anak', 'M Anak', 'L Anak', 'XL Anak', 'S', 'M', 'L', 'XL', 'XXL'];
+
+    function buildJerseyEntries(sourceFilter = 'ALL') {
+      const entries = [];
+      if (sourceFilter === 'ALL' || sourceFilter === 'ACTIVE') {
+        (state.students || []).filter(st => st && !st.lulus).forEach(st => {
+          entries.push({
+            kind: 'student',
+            id: st.id,
+            nama: st.nama || '-',
+            memberNo: st.memberNo || '-',
+            ku: getStudentKu(st),
+            no: st.no || '',
+            posisi: st.posisi || '-',
+            ukuranBaju: String(st.ukuranBaju || '').trim(),
+            jerseyDone: Boolean(st.jerseyDone)
+          });
+        });
+      }
+      if ((sourceFilter === 'ALL' || sourceFilter === 'PENDING') && canViewFinance()) {
+        (state.pendingRegistrations || []).filter(Boolean).forEach(reg => {
+          const autoKu = reg.tglLahir ? (computeKuFromDob(reg.tglLahir) || reg.ku || 'KU-12') : (reg.ku || 'KU-12');
+          entries.push({
+            kind: 'reg',
+            id: reg.id,
+            nama: reg.nama || '-',
+            memberNo: reg.regCode || 'CALON',
+            ku: autoKu,
+            no: '',
+            posisi: reg.posisi || reg.posisiSingkat || '-',
+            ukuranBaju: String(reg.ukuranBaju || '').trim(),
+            jerseyDone: false
+          });
+        });
+      }
+      return entries.sort((a, b) => {
+        const kd = extractKuNumber(a.ku) - extractKuNumber(b.ku);
+        if (kd !== 0) return kd;
+        return String(a.nama || '').localeCompare(String(b.nama || ''), 'id');
+      });
+    }
+
+    function getFilteredJerseyData() {
+      const sourceFilter = document.getElementById('jerseyFilterSource')?.value || 'ALL';
+      const statusFilter = document.getElementById('jerseyFilterStatus')?.value || 'BELUM';
+      const kuFilter = document.getElementById('jerseyFilterKu')?.value || 'ALL';
+      const sizeFilter = document.getElementById('jerseyFilterSize')?.value || 'ALL';
+      const searchQ = (document.getElementById('jerseySearchInput')?.value || '').trim().toLowerCase();
+
+      const allSource = buildJerseyEntries(sourceFilter);
+      // Base subset untuk kartu ringkasan (terfilter oleh sumber, status, KU, pencarian — agar angka kartu selalu sesuai kebutuhan cetak!)
+      const summaryBase = allSource.filter(item => {
+        if (statusFilter === 'BELUM' && item.jerseyDone) return false;
+        if (statusFilter === 'SUDAH' && !item.jerseyDone) return false;
+        if (kuFilter !== 'ALL' && item.ku !== kuFilter) return false;
+        if (searchQ) {
+          const hay = `${item.nama} ${item.memberNo} ${item.ku} ${item.posisi} ${item.ukuranBaju}`.toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        return true;
+      });
+
+      const tableRows = summaryBase.filter(item => {
+        if (sizeFilter === 'ALL') return true;
+        if (sizeFilter === 'BELUM_ISI') return !item.ukuranBaju;
+        return item.ukuranBaju === sizeFilter;
+      });
+
+      const counts = {};
+      JERSEY_SIZE_OPTIONS.forEach(sz => { counts[sz] = 0; });
+      let missingCount = 0;
+      let filledCount = 0;
+      summaryBase.forEach(item => {
+        if (item.ukuranBaju && counts[item.ukuranBaju] !== undefined) {
+          counts[item.ukuranBaju] += 1;
+          filledCount += 1;
+        } else {
+          missingCount += 1;
+        }
+      });
+
+      return { sourceFilter, statusFilter, kuFilter, sizeFilter, summaryBase, tableRows, counts, missingCount, filledCount };
+    }
+
+    function updateJerseyRecord(kind, id, patch) {
+      if (!canViewFinance()) {
+        showToast('Perubahan ukuran/status jersey hanya untuk Admin & Kepala Sekolah.');
+        return;
+      }
+      if (kind === 'student') {
+        const st = (state.students || []).find(s => s.id === id);
+        if (!st) return;
+        if (patch.ukuranBaju !== undefined) st.ukuranBaju = patch.ukuranBaju;
+        if (patch.jerseyDone !== undefined) st.jerseyDone = Boolean(patch.jerseyDone);
+        enqueueOp('update_student_jersey', {
+          targetKind: 'student',
+          targetId: st.id,
+          ukuranBaju: st.ukuranBaju || '',
+          jerseyDone: Boolean(st.jerseyDone)
+        });
+        recordActivity(`Update jersey ${st.nama}: ${st.ukuranBaju || 'Belum diisi'}${st.jerseyDone ? ' (Sudah diterima)' : ''}`);
+        showToast(`Data jersey ${st.nama} disimpan!`);
+      } else if (kind === 'reg') {
+        const reg = (state.pendingRegistrations || []).find(r => r.id === id);
+        if (!reg) return;
+        if (patch.ukuranBaju !== undefined) reg.ukuranBaju = patch.ukuranBaju;
+        enqueueOp('update_student_jersey', {
+          targetKind: 'reg',
+          targetId: reg.id,
+          ukuranBaju: reg.ukuranBaju || ''
+        });
+        showToast(`Ukuran baju pendaftar ${reg.nama} diperbarui!`);
+      }
+      renderJerseyView();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderJerseyView() {
+      const summaryEl = document.getElementById('jerseySummaryGrid');
+      const listEl = document.getElementById('jerseyStudentList');
+      const totalBadge = document.getElementById('jerseyTotalNeedBadge');
+      const missingBadge = document.getElementById('jerseyMissingBadge');
+      const countBadge = document.getElementById('jerseyListCountBadge');
+      const coachNotice = document.getElementById('jerseyCoachNotice');
+      const sourceSel = document.getElementById('jerseyFilterSource');
+      if (!summaryEl || !listEl) return;
+
+      const canEdit = canViewFinance();
+      if (coachNotice) coachNotice.classList.toggle('hidden', canEdit);
+      if (sourceSel && !canEdit && sourceSel.value === 'PENDING') {
+        sourceSel.value = 'ACTIVE';
+      }
+
+      const data = getFilteredJerseyData();
+      const statusTitle = data.statusFilter === 'BELUM' ? 'Perlu Cetak' : (data.statusFilter === 'SUDAH' ? 'Sudah Diterima' : 'Total Terdata');
+
+      if (totalBadge) totalBadge.textContent = `${data.filledCount} pcs (${statusTitle})`;
+      if (missingBadge) {
+        if (data.missingCount > 0) {
+          missingBadge.textContent = `${data.missingCount} Belum Isi`;
+          missingBadge.classList.remove('hidden');
+        } else {
+          missingBadge.classList.add('hidden');
+        }
+      }
+      if (countBadge) countBadge.textContent = `${data.tableRows.length} Anak`;
+
+      const cardItems = [
+        ...JERSEY_SIZE_OPTIONS.map(sz => ({ key: sz, label: sz, count: data.counts[sz] || 0, isMissing: false })),
+        { key: 'BELUM_ISI', label: 'Belum Isi', count: data.missingCount, isMissing: true }
+      ];
+
+      summaryEl.innerHTML = cardItems.map(c => {
+        const active = data.sizeFilter === c.key;
+        const tone = active
+          ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
+          : (c.isMissing
+            ? (c.count > 0 ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'border-slate-200 bg-slate-50 text-slate-400 hover:bg-slate-100')
+            : (c.count > 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-950 hover:bg-emerald-100' : 'border-slate-200 bg-white text-slate-400 hover:bg-slate-50'));
+        return `
+          <button type="button" data-jersey-size-card="${escapeHtmlSafe(c.key)}" class="rounded-xl border p-3 text-left transition ${tone}">
+            <div class="text-[11px] font-bold uppercase tracking-wide ${active ? 'text-amber-200' : (c.isMissing && c.count > 0 ? 'text-amber-800' : 'text-slate-500')}">${escapeHtmlSafe(c.label)}</div>
+            <div class="text-xl font-extrabold mt-0.5 leading-tight">${c.count} <span class="text-xs font-semibold">pcs</span></div>
+          </button>
+        `;
+      }).join('');
+
+      summaryEl.querySelectorAll('button[data-jersey-size-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sel = document.getElementById('jerseyFilterSize');
+          if (!sel) return;
+          const clicked = btn.dataset.jerseySizeCard;
+          sel.value = sel.value === clicked ? 'ALL' : clicked;
+          renderJerseyView();
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      if (data.tableRows.length === 0) {
+        listEl.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-xs text-slate-500">Tidak ada data anak yang cocok dengan filter saat ini.</td></tr>`;
+        return;
+      }
+
+      listEl.innerHTML = data.tableRows.map(item => {
+        const isPending = item.kind === 'reg';
+        const sizeControl = canEdit
+          ? `<select data-inline-jersey-size="${escapeHtmlSafe(item.kind)}:${escapeHtmlSafe(item.id)}" class="text-xs font-bold border ${item.ukuranBaju ? 'border-emerald-300 bg-emerald-50 text-emerald-950' : 'border-amber-300 bg-amber-50 text-amber-900'} rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+               <option value="">Belum Isi</option>
+               ${JERSEY_SIZE_OPTIONS.map(sz => `<option value="${sz}" ${item.ukuranBaju === sz ? 'selected' : ''}>${sz}</option>`).join('')}
+             </select>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${item.ukuranBaju ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">${escapeHtmlSafe(item.ukuranBaju || 'Belum Isi')}</span>`;
+
+        let statusControl = '';
+        if (isPending) {
+          statusControl = `<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">Menunggu ACC</span>`;
+        } else if (canEdit) {
+          statusControl = `<button type="button" data-toggle-jersey-done="${escapeHtmlSafe(item.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${item.jerseyDone ? 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50 hover:border-emerald-400'}">${item.jerseyDone ? '✓ Sudah Diterima' : 'Perlu Cetak'}</button>`;
+        } else {
+          statusControl = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${item.jerseyDone ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${item.jerseyDone ? '✓ Sudah Diterima' : 'Perlu Cetak'}</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3">
+              <div class="font-bold text-slate-900">${escapeHtmlSafe(item.nama)}</div>
+              <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5">
+                <span class="font-mono">${escapeHtmlSafe(item.memberNo)}</span>
+                ${isPending ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">Pendaftar Baru</span>' : ''}
+              </div>
+            </td>
+            <td class="py-2.5 px-2 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-700 text-white text-[11px] font-bold">${escapeHtmlSafe(item.ku)}</span>
+              ${item.no ? `<span class="ml-1 font-bold text-slate-700 text-xs">#${escapeHtmlSafe(item.no)}</span>` : ''}
+            </td>
+            <td class="py-2.5 px-2 text-xs text-slate-600">${escapeHtmlSafe(item.posisi)}</td>
+            <td class="py-2.5 px-2">${sizeControl}</td>
+            <td class="py-2.5 px-3 text-right">${statusControl}</td>
+          </tr>
+        `;
+      }).join('');
+
+      if (canEdit) {
+        listEl.querySelectorAll('select[data-inline-jersey-size]').forEach(sel => {
+          sel.addEventListener('change', () => {
+            const raw = sel.dataset.inlineJerseySize || '';
+            const sep = raw.indexOf(':');
+            if (sep === -1) return;
+            const kind = raw.slice(0, sep);
+            const id = raw.slice(sep + 1);
+            updateJerseyRecord(kind, id, { ukuranBaju: sel.value });
+          });
+        });
+
+        listEl.querySelectorAll('button[data-toggle-jersey-done]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const sid = btn.dataset.toggleJerseyDone;
+            const st = (state.students || []).find(s => s.id === sid);
+            if (!st) return;
+            updateJerseyRecord('student', sid, { jerseyDone: !st.jerseyDone });
+          });
+        });
+      }
+    }
+
+    function shareJerseyRecapWa() {
+      const data = getFilteredJerseyData();
+      const statusLabel = data.statusFilter === 'BELUM' ? 'PERLU CETAK' : (data.statusFilter === 'SUDAH' ? 'SUDAH DITERIMA' : 'SEMUA DATA');
+      const kuLabel = data.kuFilter === 'ALL' ? 'Semua KU' : data.kuFilter;
+      const sizeLines = JERSEY_SIZE_OPTIONS
+        .filter(sz => (data.counts[sz] || 0) > 0)
+        .map(sz => `• *${sz}*: ${data.counts[sz]} pcs`);
+      if (data.missingCount > 0) sizeLines.push(`• _Belum isi ukuran_: ${data.missingCount} anak`);
+
+      const detailLines = data.tableRows.map((item, i) =>
+        `${i + 1}. ${item.nama} (${item.ku}${item.no ? ' • #' + item.no : ''}) — *${item.ukuranBaju || 'Belum Isi'}*${item.kind === 'reg' ? ' [Pendaftar Baru]' : ''}`
+      );
+
+      const msg = `*REKAP CETAK JERSEY — ${state.settings.academyName.toUpperCase()}*\nFilter: *${statusLabel}* • *${kuLabel}*\nTotal Siap Cetak: *${data.filledCount} pcs*\n\n*RINGKASAN PER UKURAN:*\n${sizeLines.length ? sizeLines.join('\n') : '(Belum ada ukuran terisi)'}\n\n*RINCIAN PEMAIN (${data.tableRows.length} Anak):*\n${detailLines.length ? detailLines.join('\n') : '-'}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    function exportJerseyCsv() {
+      const data = getFilteredJerseyData();
+      const esc = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+      const rows = [
+        ['No', 'Nama', 'Member ID / Kode', 'Sumber', 'KU', 'No Punggung', 'Posisi', 'Ukuran Baju', 'Status Jersey']
+      ];
+      data.tableRows.forEach((item, idx) => {
+        rows.push([
+          idx + 1,
+          item.nama,
+          item.memberNo,
+          item.kind === 'reg' ? 'Pendaftar Baru' : 'Siswa Aktif',
+          item.ku,
+          item.no || '-',
+          item.posisi,
+          item.ukuranBaju || 'Belum Isi',
+          item.kind === 'reg' ? 'Menunggu ACC' : (item.jerseyDone ? 'Sudah Diterima' : 'Perlu Cetak')
+        ]);
+      });
+      rows.push([]);
+      rows.push(['RINGKASAN UKURAN', 'JUMLAH (PCS)']);
+      JERSEY_SIZE_OPTIONS.forEach(sz => rows.push([sz, data.counts[sz] || 0]));
+      rows.push(['Belum Isi', data.missingCount]);
+      rows.push(['TOTAL SIAP CETAK', data.filledCount]);
+
+      const csv = '\uFEFF' + rows.map(r => r.map(esc).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rekap_jersey_badung_united_${getLocalYmd()}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('File CSV rekap jersey diunduh!');
+    }
+
     let pendingStudentPhoto = '';
 
     function renderStudentPhotoPreview(photoData) {
@@ -6014,6 +6460,7 @@
         document.getElementById('inputStudentKu').value = getStudentKu(st);
         document.getElementById('inputStudentNumber').value = st.no;
         document.getElementById('inputStudentPos').value = st.posisi;
+        document.getElementById('inputStudentJerseySize').value = st.ukuranBaju || '';
         document.getElementById('inputStudentAddress').value = st.alamat || '';
         document.getElementById('inputParentPhone').value = st.hpOrtu || '';
         document.getElementById('inputStudentPhone').value = st.hpSiswa || '';
@@ -6033,6 +6480,7 @@
         updateDobKuHint('');
         document.getElementById('inputStudentNumber').value = Math.floor(Math.random() * 89) + 10;
         document.getElementById('inputStudentPos').value = 'Gelandang (Midfielder)';
+        document.getElementById('inputStudentJerseySize').value = '';
         pendingStudentPhoto = '';
       }
       renderStudentPhotoPreview(pendingStudentPhoto);
@@ -7073,6 +7521,7 @@
       const ku = tglLahir ? (computeKuFromDob(tglLahir) || document.getElementById('inputStudentKu').value) : document.getElementById('inputStudentKu').value;
       const no = Number(document.getElementById('inputStudentNumber').value);
       const posisi = document.getElementById('inputStudentPos').value;
+      const ukuranBaju = (document.getElementById('inputStudentJerseySize')?.value || '').trim();
       const alamat = document.getElementById('inputStudentAddress').value.trim();
       const hpOrtu = document.getElementById('inputParentPhone').value.trim();
       const hpSiswa = document.getElementById('inputStudentPhone').value.trim();
@@ -7088,7 +7537,7 @@
           const photoChanged = pendingStudentPhoto !== (existing.foto || '');
           stuPayload = {
             ...existing,
-            id, nama, tglLahir, ku, no, posisi, alamat, hpOrtu, hpSiswa, sppCustom,
+            id, nama, tglLahir, ku, no, posisi, ukuranBaju, alamat, hpOrtu, hpSiswa, sppCustom,
             foto: pendingStudentPhoto,
             fotoDriveId: photoChanged ? '' : (existing.fotoDriveId || ''),
             fotoDownloadUrl: photoChanged ? '' : (existing.fotoDownloadUrl || '')
@@ -7102,7 +7551,7 @@
         stuPayload = {
           id: newId,
           memberNo: '',
-          nama, tglLahir, ku, no, posisi, alamat, hpOrtu, hpSiswa, sppCustom,
+          nama, tglLahir, ku, no, posisi, ukuranBaju, jerseyDone: false, alamat, hpOrtu, hpSiswa, sppCustom,
           foto: pendingStudentPhoto
         };
         state.students.push(stuPayload);
@@ -7115,14 +7564,38 @@
       enqueueOp('upsert_student', { student: stuPayload });
       closeStudentModal();
       renderSiswaView();
+      if (currentTab === 'jersey') renderJerseyView();
       if (window.lucide) lucide.createIcons();
       // Langsung flush agar Kode Member resmi & upload foto HD segera selesai
       const res = await flushOutbox(false);
       if (res.ok) {
         renderSiswaView();
+        if (currentTab === 'jersey') renderJerseyView();
         if (window.lucide) lucide.createIcons();
       }
     });
+
+    // Event Listeners Tab 10: Jersey / Ukuran Baju
+    ['jerseyFilterSource', 'jerseyFilterStatus', 'jerseyFilterKu', 'jerseyFilterSize'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', () => {
+        renderJerseyView();
+        if (window.lucide) lucide.createIcons();
+      });
+    });
+    const jerseySearchEl = document.getElementById('jerseySearchInput');
+    if (jerseySearchEl) {
+      jerseySearchEl.addEventListener('input', () => {
+        renderJerseyView();
+        if (window.lucide) lucide.createIcons();
+      });
+    }
+    const btnJerseyShareWa = document.getElementById('btnJerseyShareWa');
+    if (btnJerseyShareWa) btnJerseyShareWa.addEventListener('click', shareJerseyRecapWa);
+    const btnJerseyExportCsv = document.getElementById('btnJerseyExportCsv');
+    if (btnJerseyExportCsv) btnJerseyExportCsv.addEventListener('click', exportJerseyCsv);
+    const btnJerseyPrint = document.getElementById('btnJerseyPrint');
+    if (btnJerseyPrint) btnJerseyPrint.addEventListener('click', () => window.print());
 
     let pendingCustomLogo = '';
 

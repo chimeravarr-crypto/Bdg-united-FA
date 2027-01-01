@@ -1173,3 +1173,119 @@
     text-align: center;
   }
 }
+
+/* ---------------- Kartu Ukuran Baju / Jersey di Portal Siswa ---------------- */
+.portal-jersey-card {
+  background: #ffffff;
+  border: 1.5px solid #cfe3d8;
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.portal-jersey-card.is-empty {
+  border-color: #e4b84f;
+  background: linear-gradient(180deg, #fffdf5 0%, #ffffff 100%);
+}
+
+.portal-jersey-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.portal-jersey-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--emerald-950);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.portal-jersey-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  background: var(--emerald-900);
+  color: #ffffff;
+}
+
+.portal-jersey-pill.is-empty {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+.portal-jersey-status {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.btn-portal-jersey-toggle {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--emerald-700);
+  background: #f0f9f4;
+  color: var(--emerald-900);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-portal-jersey-toggle:hover {
+  background: var(--emerald-800);
+  color: #ffffff;
+}
+
+.portal-jersey-card.is-empty .btn-portal-jersey-toggle {
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #0f172a;
+}
+
+.portal-jersey-editor {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.portal-jersey-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-portal-jersey-save {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, var(--emerald-900), var(--emerald-700));
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn-portal-jersey-save:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+

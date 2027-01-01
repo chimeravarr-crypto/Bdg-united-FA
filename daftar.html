@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/daftar.css" />
+  <link rel="stylesheet" href="assets/daftar.css?v=6" />
   <script src="assets/pwa-install.js" defer></script>
 </head>
 <body>
@@ -207,6 +207,81 @@
                 </span>
               </label>
             </div>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">Ukuran Baju / Jersey Anak <span class="req-star">*</span></span>
+            <div class="jersey-size-group-label">Ukuran Anak (Usia 6–12 Tahun)</div>
+            <div class="jersey-size-grid is-kids" role="radiogroup" aria-label="Ukuran baju anak">
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeSAnak" value="S Anak" required />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">S Anak</span>
+                  <span class="jersey-size-sub">±6–7 th</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeMAnak" value="M Anak" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">M Anak</span>
+                  <span class="jersey-size-sub">±8–9 th</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeLAnak" value="L Anak" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">L Anak</span>
+                  <span class="jersey-size-sub">±10–11 th</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeXLAnak" value="XL Anak" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">XL Anak</span>
+                  <span class="jersey-size-sub">±11–12 th</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="jersey-size-group-label">Ukuran Remaja / Dewasa</div>
+            <div class="jersey-size-grid" role="radiogroup" aria-label="Ukuran baju remaja dan dewasa">
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeS" value="S" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">S</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeM" value="M" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">M</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeL" value="L" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">L</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeXL" value="XL" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">XL</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+              <label class="jersey-size-option">
+                <input type="radio" name="ukuranBaju" id="sizeXXL" value="XXL" />
+                <span class="jersey-size-card">
+                  <span class="jersey-size-title">XXL</span>
+                  <span class="jersey-size-sub">Dewasa</span>
+                </span>
+              </label>
+            </div>
+            <p class="field-hint">Bila ragu di antara 2 ukuran, pilih 1 ukuran lebih besar agar nyaman dipakai latihan &amp; tahan lebih lama.</p>
           </div>
 
           <!-- Group 3: Kontak -->
@@ -483,6 +558,6 @@
 
   <div id="toastBar" class="toast-bar" role="status" aria-live="polite"></div>
 
-  <script src="assets/daftar.js?v=4"></script>
+  <script src="assets/daftar.js?v=6"></script>
 </body>
 </html>
