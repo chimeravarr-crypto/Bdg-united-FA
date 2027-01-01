@@ -982,11 +982,15 @@ function applySingleOp_(st, actor, op, actionPass, photoUpdates) {
         squadRoles[id] = trnIn.squadRoles[id] === 'cadangan' ? 'cadangan' : 'inti';
       });
     }
+    var rawKus = Array.isArray(trnIn.kus)
+      ? trnIn.kus.map(function(k) { return String(k || '').trim().toUpperCase().substring(0, 10); }).filter(Boolean).slice(0, 16)
+      : [];
     var cleanTrn = {
       id: trnId,
       type: trnIn.type === 'Sparing' ? 'Sparing' : 'Turnamen',
       title: trnTitle,
-      ku: String(trnIn.ku || 'ALL').substring(0, 16),
+      ku: String(trnIn.ku || 'ALL').trim().substring(0, 80),
+      kus: rawKus,
       date: String(trnIn.date || '').trim(),
       time: String(trnIn.time || '').trim().substring(0, 40),
       location: String(trnIn.location || '').trim().substring(0, 160),
@@ -1349,6 +1353,7 @@ function buildPortalResponse_(stateObj, student, portalToken) {
       type: trn.type || 'Turnamen',
       title: trn.title || '',
       ku: trn.ku || 'ALL',
+      kus: Array.isArray(trn.kus) ? trn.kus : [],
       date: trn.date || '',
       time: trn.time || '',
       location: trn.location || '',

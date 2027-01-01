@@ -676,6 +676,78 @@ function sortPlayersByPosAndName(players) {
   });
 }
 
+function extractPortalKuNum(kuStr) {
+  const m = String(kuStr || '').match(/(\d+)/);
+  return m ? parseInt(m[1], 10) : 99;
+}
+
+function parseTournamentKus(trn) {
+  const rawKus = trn && Array.isArray(trn.kus) && trn.kus.length > 0 ? trn.kus : null;
+  const found = new Set();
+  let isAll = false;
+
+  const parseToken = token => {
+    const t = String(token || '').trim().toUpperCase();
+    if (!t) return;
+    if (t === 'ALL' || t === 'SEMUA' || t === 'SEMUA KU') {
+      isAll = true;
+      return;
+    }
+    const cleaned = t.replace(/^KU[-\s]*/i, '');
+    const rangeMatch = cleaned.match(/^(\d+)\s*(?:-|–|—|S\/D|SD)\s*(?:KU[-\s]*)?(\d+)$/i);
+    if (rangeMatch) {
+      let a = parseInt(rangeMatch[1], 10);
+      let b = parseInt(rangeMatch[2], 10);
+      if (a > b) { const tmp = a; a = b; b = tmp; }
+      const lo = Math.max(6, a);
+      const hi = Math.min(20, b);
+      for (let n = lo; n <= hi; n++) found.add('KU-' + n);
+      return;
+    }
+    const singleMatch = cleaned.match(/^(\d+)$/);
+    if (singleMatch) {
+      const n = parseInt(singleMatch[1], 10);
+      if (n >= 6 && n <= 20) found.add('KU-' + n);
+    }
+  };
+
+  if (rawKus) {
+    rawKus.forEach(parseToken);
+  } else {
+    const kuRaw = String((trn && trn.ku) || 'ALL').trim();
+    if (!kuRaw || kuRaw.toUpperCase() === 'ALL') {
+      isAll = true;
+    } else {
+      kuRaw.split(/[,;&]+/).forEach(parseToken);
+    }
+  }
+
+  if (isAll || found.size === 0 || found.size >= 15) return ['ALL'];
+  return [...found].sort((a, b) => extractPortalKuNum(a) - extractPortalKuNum(b));
+}
+
+function formatTournamentKuDisplay(trnOrKus) {
+  const kus = Array.isArray(trnOrKus) ? parseTournamentKus({ kus: trnOrKus }) : parseTournamentKus(trnOrKus);
+  if (kus.includes('ALL')) return 'Semua KU';
+  if (kus.length === 1) return kus[0];
+  if (kus.length === 2) return `${kus[0]} & ${kus[1]}`;
+  const nums = kus.map(extractPortalKuNum).sort((a, b) => a - b);
+  const runs = [];
+  for (const n of nums) {
+    const last = runs[runs.length - 1];
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  if (runs.length === 1) return `KU-${runs[0][0]} s/d KU-${runs[0][1]}`;
+  return runs.map(([a, b]) => (a === b ? `KU-${a}` : (b - a === 1 ? `KU-${a}, KU-${b}` : `KU-${a}–${b}`))).join(', ');
+}
+
+function tournamentMatchesKu(trn, ku) {
+  if (!ku || ku === 'ALL') return true;
+  const kus = parseTournamentKus(trn);
+  return kus.includes('ALL') || kus.includes(ku);
+}
+
 function renderPortalTournaments() {
   if (!verifiedStudent) return;
   const myKu = verifiedStudent.ku || 'KU-12';
@@ -689,7 +761,7 @@ function renderPortalTournaments() {
     return String(a.date || '').localeCompare(String(b.date || ''));
   });
 
-  const myKuEvents = sorted.filter(t => t && (t.ku === myKu || t.ku === 'ALL'));
+  const myKuEvents = sorted.filter(t => t && tournamentMatchesKu(t, myKu));
   const visibleEvents = showAllKuTournaments ? sorted : myKuEvents;
 
   const countBadge = document.getElementById('portalTabJadwalCount');
@@ -728,7 +800,13 @@ function renderPortalTournaments() {
     const hasSquadList = squadList.length > 0;
     const isSparing = trn.type === 'Sparing';
     const isPast = trn.date && trn.date < todayStr;
-    const kuLabel = trn.ku === 'ALL' ? 'Semua KU' : trn.ku;
+    const kus = parseTournamentKus(trn);
+    const isMultiKu = kus.includes('ALL') || kus.length > 1;
+    const matchesMyKu = tournamentMatchesKu(trn, myKu);
+    const kuLabel = formatTournamentKuDisplay(kus);
+    const kuPillsHtml = (!kus.includes('ALL') && kus.length <= 4)
+      ? kus.map(k => `<span class="trn-pill is-ku">${escapeHtml(k)}</span>`).join('')
+      : `<span class="trn-pill is-ku">${escapeHtml(kuLabel)}</span>`;
     const dayName = getDayNameId(trn.date);
 
     let bannerClass = 'is-tbd';
@@ -739,7 +817,7 @@ function renderPortalTournaments() {
     } else if (isMeInSquad) {
       bannerClass = 'is-in';
       bannerText = '★ KAMU MASUK TIM — PEMAIN INTI!';
-    } else if (hasSquadList && (trn.ku === myKu || trn.ku === 'ALL')) {
+    } else if (hasSquadList && matchesMyKu) {
       bannerClass = 'is-out';
       bannerText = 'Belum masuk daftar tim kali ini — Tetap semangat latihan ya!';
     } else if (hasSquadList) {
@@ -755,11 +833,12 @@ function renderPortalTournaments() {
       const posShort = getPositionGroupOrder(st.posisi).label;
       const roleLabel = roleType === 'cadangan' ? 'Cadangan' : 'Inti';
       const roleClass = roleType === 'cadangan' ? 'is-cadangan' : 'is-inti';
+      const metaLabel = isMultiKu && st.ku ? `${st.ku} • ${posShort}` : posShort;
       return `
         <div class="trn-player-chip ${roleClass} ${isMe ? 'is-me' : ''}">
           <span class="chip-no">#${escapeHtml(st.no)}</span>
           <span class="chip-name">${isMe ? '★ ' : ''}${escapeHtml(st.nama)}</span>
-          <span class="chip-pos">${escapeHtml(posShort)}</span>
+          <span class="chip-pos">${escapeHtml(metaLabel)}</span>
           <span class="chip-role-badge ${roleClass}">${roleLabel}</span>
           ${isMe ? '<span class="chip-me-badge">KAMU</span>' : ''}
         </div>
@@ -811,7 +890,7 @@ function renderPortalTournaments() {
         <div class="trn-card-body">
           <div class="trn-card-badges">
             <span class="trn-pill ${isSparing ? 'is-sparing' : 'is-turnamen'}">${escapeHtml(trn.type || 'Turnamen')}</span>
-            <span class="trn-pill is-ku">${escapeHtml(kuLabel)}</span>
+            ${kuPillsHtml}
           </div>
 
           <h3 class="trn-card-title">${escapeHtml(trn.title)}</h3>
