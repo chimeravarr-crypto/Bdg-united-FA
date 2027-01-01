@@ -1203,6 +1203,68 @@
 
         <div id="tournamentList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
       </div>
+
+      <!-- Panel Prestasi & Bukti Foto Juara (Otomatis Tampil di Halaman Pendaftaran) -->
+      <div id="achManagePanel" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Wall of Fame • Sinkron ke Halaman Pendaftaran</div>
+            <h3 class="text-base font-bold text-slate-900">Prestasi &amp; Bukti Foto Juara Badung United</h3>
+            <p class="text-xs text-slate-500">Setiap prestasi &amp; foto bukti juara yang diisi di sini otomatis tampil di halaman pendaftaran siswa baru (<span class="font-mono">daftar.html</span>).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span id="achCountBadge" class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold">0 Prestasi</span>
+            <button type="button" id="btnAddAchievement" class="hidden px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold flex items-center gap-1.5 transition shadow-sm">
+              <i data-lucide="award" class="w-4 h-4 text-amber-300"></i> + Tambah Prestasi
+            </button>
+          </div>
+        </div>
+        <div id="achCoachNotice" class="hidden bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-600 font-medium">
+          <strong>Mode Lihat Pelatih:</strong> Tambah, ubah, dan hapus prestasi serta profil akademi khusus untuk <strong>Admin &amp; Kepala Sekolah</strong>.
+        </div>
+        <div id="achievementList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- Panel Edit Profil Singkat Akademi di Halaman Pendaftaran (Khusus Admin & Kepala Sekolah) -->
+      <div id="academyProfileEditorPanel" class="hidden bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-sm space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Profil Publik Halaman Pendaftaran</div>
+            <h3 class="text-base font-bold text-slate-900">Edit Profil Singkat Badung United</h3>
+            <p class="text-xs text-slate-500">Teks ini tampil di bagian atas halaman pendaftaran agar orang tua calon siswa langsung mengenal Badung United.</p>
+          </div>
+          <a href="daftar.html" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold inline-flex items-center gap-1 transition">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Lihat Halaman Daftar
+          </a>
+        </div>
+        <form id="academyProfileForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inputProfTagline" class="block text-xs font-semibold text-slate-600 mb-1">Judul / Tagline Utama</label>
+              <input id="inputProfTagline" type="text" maxlength="160" placeholder="Contoh: Membentuk Karakter & Prestasi Pesepakbola Muda Badung" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="inputProfFounded" class="block text-xs font-semibold text-slate-600 mb-1">Label Tahun / Kota</label>
+                <input id="inputProfFounded" type="text" maxlength="80" placeholder="Contoh: Berdiri Sejak 2021" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label for="inputProfLocation" class="block text-xs font-semibold text-slate-600 mb-1">Homebase Lapangan</label>
+                <input id="inputProfLocation" type="text" maxlength="140" placeholder="Contoh: Lapangan Umum Mengwi, Badung" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+          </div>
+          <div>
+            <label for="inputProfDesc" class="block text-xs font-semibold text-slate-600 mb-1">Deskripsi Singkat Badung United</label>
+            <textarea id="inputProfDesc" rows="3" maxlength="600" placeholder="Ceritakan singkat tentang visi latihan, pembinaan usia dini, dan keunggulan Badung United..." class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" id="btnSaveAcademyProfile" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+              Simpan Profil Pendaftaran
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
 
     <!-- TAB 10: JERSEY / UKURAN BAJU (LIHAT: SEMUA STAFF | EDIT: ADMIN, KEPALA SEKOLAH & PORTAL SISWA) -->
@@ -1444,6 +1506,81 @@
         <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 shrink-0 flex justify-end gap-2">
           <button type="button" id="btnCancelTournamentModal" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs sm:text-sm font-bold text-white shadow-sm">Simpan Jadwal &amp; Skuad</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tambah / Edit Prestasi & Upload Foto Bukti Juara (Admin & Kepala Sekolah) -->
+  <div id="achievementModal" class="fixed inset-0 bg-slate-900/60 z-[65] hidden items-center justify-center p-3 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="achievementModalTitle" class="text-base font-bold text-slate-900">Catat Prestasi &amp; Foto Bukti Juara</h3>
+          <p class="text-[11px] text-slate-500">Otomatis tampil di bagian Profil &amp; Prestasi pada halaman pendaftaran siswa baru.</p>
+        </div>
+        <button type="button" id="btnCloseAchievementModal" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="achievementForm" class="flex flex-col flex-1 min-h-0">
+        <input type="hidden" id="editAchievementId" />
+        <input type="hidden" id="editAchievementTrnId" />
+        <div class="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5 overscroll-contain">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="inputAchRank" class="block text-xs font-semibold text-slate-600 mb-1">Predikat / Juara</label>
+              <select id="inputAchRank" class="w-full text-sm font-bold border border-amber-300 rounded-lg px-3 py-2 bg-amber-50 text-amber-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="Juara 1">🏆 Juara 1</option>
+                <option value="Juara 2">🥈 Juara 2</option>
+                <option value="Juara 3">🥉 Juara 3</option>
+                <option value="Penghargaan">⭐ Penghargaan Khusus</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="inputAchTitle" class="block text-xs font-semibold text-slate-600 mb-1">Nama Turnamen / Kejuaraan</label>
+              <input id="inputAchTitle" type="text" required maxlength="120" placeholder="Contoh: Badung Youth Cup 2026 / Solas FC Invitational" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inputAchKu" class="block text-xs font-semibold text-slate-600 mb-1">Kelompok Usia (KU)</label>
+              <input id="inputAchKu" type="text" required maxlength="60" placeholder="Contoh: KU-12 atau KU-14 s/d KU-16" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label for="inputAchDate" class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Pertandingan</label>
+              <input id="inputAchDate" type="date" required class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div>
+            <label for="inputAchCaption" class="block text-xs font-semibold text-slate-600 mb-1">Keterangan Singkat (Opsional)</label>
+            <input id="inputAchCaption" type="text" maxlength="280" placeholder="Contoh: Menang 2-0 di Final • Best Goalkeeper: Kadek Arta" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <!-- Upload Foto Bukti Juara -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div id="achPhotoPreviewBox" class="w-full h-24 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-center overflow-hidden shrink-0" style="max-width: 152px;">
+                Belum ada foto
+              </div>
+              <div class="flex-1 min-w-0 space-y-1.5">
+                <label for="inputAchPhoto" class="block text-xs font-bold text-slate-800">Foto Bukti Juara (Tim Pegang Piala / Medali)</label>
+                <input id="inputAchPhoto" type="file" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100" />
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] text-slate-500">Format JPG / PNG / WEBP (maks 15 MB, kualitas asli ke Drive).</span>
+                  <button type="button" id="btnRemoveAchPhoto" class="hidden text-[11px] font-semibold text-red-600 hover:underline">Hapus Foto</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 shrink-0 flex justify-end gap-2">
+          <button type="button" id="btnCancelAchievementModal" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100">Batal</button>
+          <button type="submit" id="btnSubmitAchievement" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs sm:text-sm font-bold text-white shadow-sm">Simpan &amp; Tampilkan</button>
         </div>
       </form>
     </div>
@@ -2279,6 +2416,7 @@
       if (!Array.isArray(obj.leaveRequests)) obj.leaveRequests = [];
       if (!Array.isArray(obj.handledLeaveIds)) obj.handledLeaveIds = [];
       if (!Array.isArray(obj.tournaments)) obj.tournaments = [];
+      if (!Array.isArray(obj.achievements)) obj.achievements = [];
       if (!Array.isArray(obj.users)) obj.users = [];
       if (!Array.isArray(obj.activityLog)) obj.activityLog = [];
       if (!obj.settings.academyName) obj.settings.academyName = 'Badung United Football Academy';
@@ -6030,10 +6168,13 @@
             <p class="text-xs text-slate-500 max-w-md mx-auto">Klik tombol <strong>Buat Jadwal Baru</strong> di atas untuk menambahkan jadwal (bisa pilih 1 atau lebih KU sekaligus) beserta Pemain Inti &amp; Cadangan.</p>
           </div>
         `;
+        renderAchievementsSection();
+        populateAcademyProfileEditor();
         return;
       }
 
       const todayStr = getLocalYmd();
+      const canManageAch = canViewFinance();
       listEl.innerHTML = filtered.map(trn => {
         const isSparing = trn.type === 'Sparing';
         const isPast = trn.date && trn.date < todayStr;
@@ -6107,9 +6248,16 @@
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              <button type="button" data-share-trn="${escapeHtmlSafe(trn.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
-                <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Bagikan WA
-              </button>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-share-trn="${escapeHtmlSafe(trn.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                  <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Bagikan WA
+                </button>
+                ${canManageAch ? `
+                  <button type="button" data-record-ach-trn="${escapeHtmlSafe(trn.id)}" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold flex items-center gap-1 transition">
+                    <i data-lucide="award" class="w-3.5 h-3.5"></i> Catat Prestasi
+                  </button>
+                ` : ''}
+              </div>
               <div class="flex items-center gap-1.5">
                 <button type="button" data-edit-trn="${escapeHtmlSafe(trn.id)}" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">Edit Skuad</button>
                 <button type="button" data-delete-trn="${escapeHtmlSafe(trn.id)}" class="px-2.5 py-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold transition">Hapus</button>
@@ -6125,12 +6273,205 @@
           if (trn) shareTournamentToWa(trn);
         });
       });
+      listEl.querySelectorAll('button[data-record-ach-trn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const trn = state.tournaments.find(t => t.id === btn.dataset.recordAchTrn);
+          if (trn) openAchievementModal({ fromTrn: trn });
+        });
+      });
       listEl.querySelectorAll('button[data-edit-trn]').forEach(btn => {
         btn.addEventListener('click', () => openTournamentModal(btn.dataset.editTrn));
       });
       listEl.querySelectorAll('button[data-delete-trn]').forEach(btn => {
         btn.addEventListener('click', () => deleteTournament(btn.dataset.deleteTrn));
       });
+
+      renderAchievementsSection();
+      populateAcademyProfileEditor();
+    }
+
+    /* ---------------- PRESTASI & PROFIL AKADEMI (ADMIN & KEPALA SEKOLAH) ---------------- */
+    let pendingAchPhoto = '';
+    let pendingAchPhotoMeta = null;
+
+    function renderAchievementPhotoPreview(photoSrc) {
+      const box = document.getElementById('achPhotoPreviewBox');
+      const btnRem = document.getElementById('btnRemoveAchPhoto');
+      if (!box) return;
+      if (photoSrc) {
+        box.innerHTML = `<img src="${photoSrc}" alt="Foto bukti juara" class="w-full h-full object-cover" />`;
+        if (btnRem) btnRem.classList.remove('hidden');
+      } else {
+        box.textContent = 'Belum ada foto';
+        if (btnRem) btnRem.classList.add('hidden');
+      }
+    }
+
+    function openAchievementModal(opts = {}) {
+      if (!canViewFinance()) {
+        showToast('Kelola prestasi & foto bukti juara khusus Admin & Kepala Sekolah.');
+        return;
+      }
+      const modal = document.getElementById('achievementModal');
+      const titleEl = document.getElementById('achievementModalTitle');
+      const fileInp = document.getElementById('inputAchPhoto');
+      if (fileInp) fileInp.value = '';
+      pendingAchPhotoMeta = null;
+
+      if (opts.achId) {
+        const ach = (state.achievements || []).find(a => a && a.id === opts.achId);
+        if (!ach) return;
+        titleEl.textContent = 'Edit Prestasi & Foto Bukti Juara';
+        document.getElementById('editAchievementId').value = ach.id;
+        document.getElementById('editAchievementTrnId').value = ach.tournamentId || '';
+        document.getElementById('inputAchRank').value = ach.rank || 'Juara 1';
+        document.getElementById('inputAchTitle').value = ach.title || '';
+        document.getElementById('inputAchKu').value = ach.ku || '';
+        document.getElementById('inputAchDate').value = ach.date || getLocalYmd();
+        document.getElementById('inputAchCaption').value = ach.caption || '';
+        pendingAchPhoto = ach.photo || '';
+      } else if (opts.fromTrn) {
+        const trn = opts.fromTrn;
+        titleEl.textContent = 'Catat Prestasi dari Jadwal Turnamen';
+        document.getElementById('editAchievementId').value = '';
+        document.getElementById('editAchievementTrnId').value = trn.id || '';
+        document.getElementById('inputAchRank').value = 'Juara 1';
+        document.getElementById('inputAchTitle').value = trn.title || '';
+        document.getElementById('inputAchKu').value = formatTournamentKuDisplay(trn);
+        document.getElementById('inputAchDate').value = trn.date || getLocalYmd();
+        document.getElementById('inputAchCaption').value = trn.location ? `Pertandingan di ${trn.location}` : '';
+        pendingAchPhoto = '';
+      } else {
+        titleEl.textContent = 'Tambah Prestasi & Foto Bukti Juara';
+        document.getElementById('editAchievementId').value = '';
+        document.getElementById('editAchievementTrnId').value = '';
+        document.getElementById('inputAchRank').value = 'Juara 1';
+        document.getElementById('inputAchTitle').value = '';
+        document.getElementById('inputAchKu').value = 'KU-12';
+        document.getElementById('inputAchDate').value = getLocalYmd();
+        document.getElementById('inputAchCaption').value = '';
+        pendingAchPhoto = '';
+      }
+
+      renderAchievementPhotoPreview(pendingAchPhoto);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeAchievementModal() {
+      const modal = document.getElementById('achievementModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function deleteAchievement(achId) {
+      if (!canViewFinance()) {
+        showToast('Hanya Admin / Kepala Sekolah yang dapat menghapus prestasi.');
+        return;
+      }
+      const ach = (state.achievements || []).find(a => a && a.id === achId);
+      if (!ach) return;
+      const authRes = await openAdminSecretConfirm(
+        'Hapus Prestasi Akademi?',
+        `Prestasi "${ach.title}" (${ach.rank} • ${ach.ku}) akan dihapus dari daftar profil pendaftaran.`,
+        'Ya, Hapus'
+      );
+      if (!authRes) return;
+      const res = await sendProtectedOp('delete_achievement', { achId: ach.id }, authRes.password);
+      if (!res.ok) return;
+      renderAchievementsSection();
+      if (window.lucide) lucide.createIcons();
+      showToast(`Prestasi "${ach.title}" dihapus.`);
+    }
+
+    function renderAchievementsSection() {
+      if (!Array.isArray(state.achievements)) state.achievements = [];
+      const listEl = document.getElementById('achievementList');
+      const countBadge = document.getElementById('achCountBadge');
+      const btnAdd = document.getElementById('btnAddAchievement');
+      const coachNotice = document.getElementById('achCoachNotice');
+      if (!listEl) return;
+
+      const canManage = canViewFinance();
+      if (btnAdd) btnAdd.classList.toggle('hidden', !canManage);
+      if (coachNotice) coachNotice.classList.toggle('hidden', canManage);
+      if (countBadge) countBadge.textContent = `${state.achievements.length} Prestasi`;
+
+      if (state.achievements.length === 0) {
+        listEl.innerHTML = `
+          <div class="col-span-full py-8 px-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-1.5">
+            <div class="text-sm font-bold text-slate-800">Belum ada prestasi yang dicatat</div>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">${canManage ? 'Klik <strong>+ Tambah Prestasi</strong> di atas atau klik <strong>Catat Prestasi</strong> pada kartu jadwal turnamen untuk menampilkan piala &amp; foto bukti juara di halaman pendaftaran.' : 'Prestasi yang dicatat oleh Admin / Kepala Sekolah akan tampil di sini.'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const rankBadge = rank => {
+        if (rank === 'Juara 1') return '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-extrabold">🏆 Juara 1</span>';
+        if (rank === 'Juara 2') return '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[10px] font-extrabold">🥈 Juara 2</span>';
+        if (rank === 'Juara 3') return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold">🥉 Juara 3</span>';
+        return '<span class="px-2 py-0.5 rounded-full bg-emerald-700 text-amber-200 text-[10px] font-extrabold">⭐ Penghargaan</span>';
+      };
+
+      listEl.innerHTML = state.achievements.map(ach => {
+        const safeImg = safePhotoUrl(ach.photo);
+        return `
+          <div class="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50 flex flex-col justify-between shadow-sm">
+            <div>
+              <div class="w-full bg-emerald-950 overflow-hidden flex items-center justify-center" style="height: 152px;">
+                ${safeImg
+                  ? `<img src="${safeImg}" alt="${escapeHtmlSafe(ach.title)}" class="w-full h-full object-cover" />`
+                  : `<div class="text-amber-300 text-xs font-extrabold">🏆 ${escapeHtmlSafe((ach.rank || 'PRESTASI').toUpperCase())}</div>`
+                }
+              </div>
+              <div class="p-3 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${rankBadge(ach.rank)}
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-bold">${escapeHtmlSafe(ach.ku || 'Semua KU')}</span>
+                </div>
+                <div class="font-extrabold text-sm text-slate-900 leading-snug">${escapeHtmlSafe(ach.title)}</div>
+                ${ach.caption ? `<div class="text-xs text-slate-600">${escapeHtmlSafe(ach.caption)}</div>` : ''}
+                <div class="text-[11px] text-slate-500 font-semibold">${formatDobId(ach.date)}</div>
+              </div>
+            </div>
+            ${canManage ? `
+              <div class="px-3 py-2 border-t border-slate-200 bg-white flex items-center justify-end gap-1.5">
+                <button type="button" data-edit-ach="${escapeHtmlSafe(ach.id)}" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">Edit</button>
+                <button type="button" data-delete-ach="${escapeHtmlSafe(ach.id)}" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold transition">Hapus</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      if (canManage) {
+        listEl.querySelectorAll('button[data-edit-ach]').forEach(btn => {
+          btn.addEventListener('click', () => openAchievementModal({ achId: btn.dataset.editAch }));
+        });
+        listEl.querySelectorAll('button[data-delete-ach]').forEach(btn => {
+          btn.addEventListener('click', () => deleteAchievement(btn.dataset.deleteAch));
+        });
+      }
+    }
+
+    function populateAcademyProfileEditor() {
+      const panel = document.getElementById('academyProfileEditorPanel');
+      if (!panel) return;
+      const canManage = canViewFinance();
+      panel.classList.toggle('hidden', !canManage);
+      if (!canManage) return;
+      const s = state.settings || {};
+      const fTag = document.getElementById('inputProfTagline');
+      const fFound = document.getElementById('inputProfFounded');
+      const fLoc = document.getElementById('inputProfLocation');
+      const fDesc = document.getElementById('inputProfDesc');
+      if (fTag) fTag.value = s.profileTagline || 'Membentuk Karakter & Prestasi Pesepakbola Muda Badung';
+      if (fFound) fFound.value = s.profileFounded || 'Akademi Sepak Bola Badung, Bali';
+      if (fLoc) fLoc.value = s.profileLocation || 'Lapangan Umum Mengwi, Badung';
+      if (fDesc) fDesc.value = s.profileDescription || 'Badung United Football Academy membina talenta sepak bola usia dini mulai KU-6 hingga KU-20 dengan kurikulum latihan terukur, evaluasi performa berkala, dan pengalaman bertanding di turnamen resmi se-Bali.';
     }
 
     /* ---------------- TAB 10: JERSEY / UKURAN BAJU ---------------- */
@@ -7983,6 +8324,151 @@
         showToast('Link Portal Siswa disalin!');
       }
     });
+
+    // Event Listeners Prestasi & Profil Singkat Akademi (Admin & Kepala Sekolah)
+    const btnAddAchEl = document.getElementById('btnAddAchievement');
+    if (btnAddAchEl) btnAddAchEl.addEventListener('click', () => openAchievementModal({}));
+    const btnCloseAchEl = document.getElementById('btnCloseAchievementModal');
+    if (btnCloseAchEl) btnCloseAchEl.addEventListener('click', closeAchievementModal);
+    const btnCancelAchEl = document.getElementById('btnCancelAchievementModal');
+    if (btnCancelAchEl) btnCancelAchEl.addEventListener('click', closeAchievementModal);
+
+    const inputAchPhotoEl = document.getElementById('inputAchPhoto');
+    if (inputAchPhotoEl) {
+      inputAchPhotoEl.addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const fname = String(file.name || '').toLowerCase();
+        const ftype = String(file.type || '').toLowerCase();
+        if (fname.endsWith('.heic') || fname.endsWith('.heif') || ftype.includes('heic') || ftype.includes('heif')) {
+          showToast('Format HEIC iPhone belum didukung. Screenshot fotonya dulu lalu pilih ya.');
+          e.target.value = '';
+          return;
+        }
+        if (!ftype.startsWith('image/')) {
+          showToast('Pilih file gambar foto (JPG, PNG, atau WEBP).');
+          e.target.value = '';
+          return;
+        }
+        if (file.size > 15 * 1024 * 1024) {
+          showToast('Ukuran foto maksimal 15 MB.');
+          e.target.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = ev => {
+          pendingAchPhoto = ev.target.result;
+          pendingAchPhotoMeta = { fileName: file.name || 'foto_prestasi.jpg', fileType: file.type || 'image/jpeg', sizeBytes: file.size || 0 };
+          renderAchievementPhotoPreview(pendingAchPhoto);
+          showToast('Foto bukti juara siap disimpan!');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const btnRemAchPhotoEl = document.getElementById('btnRemoveAchPhoto');
+    if (btnRemAchPhotoEl) {
+      btnRemAchPhotoEl.addEventListener('click', () => {
+        pendingAchPhoto = '';
+        pendingAchPhotoMeta = null;
+        if (inputAchPhotoEl) inputAchPhotoEl.value = '';
+        renderAchievementPhotoPreview('');
+      });
+    }
+
+    const achFormEl = document.getElementById('achievementForm');
+    if (achFormEl) {
+      achFormEl.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!canViewFinance()) { showToast('Hanya Admin / Kepala Sekolah yang dapat mengelola prestasi.'); return; }
+        if (!Array.isArray(state.achievements)) state.achievements = [];
+        const editId = document.getElementById('editAchievementId').value.trim();
+        const tournamentId = document.getElementById('editAchievementTrnId').value.trim();
+        const rank = document.getElementById('inputAchRank').value || 'Juara 1';
+        const title = document.getElementById('inputAchTitle').value.trim();
+        const ku = document.getElementById('inputAchKu').value.trim() || 'Semua KU';
+        const date = document.getElementById('inputAchDate').value || getLocalYmd();
+        const caption = document.getElementById('inputAchCaption').value.trim();
+        if (!title) return;
+
+        const submitBtn = document.getElementById('btnSubmitAchievement');
+        const origTxt = submitBtn ? submitBtn.textContent : '';
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Menyimpan...'; }
+
+        const achId = editId || ('ach_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5));
+        const existingIdx = state.achievements.findIndex(a => a && a.id === achId);
+        const existing = existingIdx >= 0 ? state.achievements[existingIdx] : null;
+        const photoChanged = pendingAchPhoto !== (existing ? (existing.photo || '') : '');
+
+        const achPayload = {
+          ...(existing || {}),
+          id: achId,
+          rank, title, ku, date, caption, tournamentId,
+          photo: pendingAchPhoto,
+          photoMeta: photoChanged ? pendingAchPhotoMeta : null,
+          photoDriveId: photoChanged ? '' : (existing ? (existing.photoDriveId || '') : ''),
+          photoDownloadUrl: photoChanged ? '' : (existing ? (existing.photoDownloadUrl || '') : ''),
+          updatedAt: new Date().toISOString()
+        };
+
+        if (existingIdx >= 0) {
+          state.achievements[existingIdx] = achPayload;
+          recordActivity(`Edit prestasi: ${rank} - ${title}`);
+        } else {
+          achPayload.createdAt = achPayload.updatedAt;
+          state.achievements.unshift(achPayload);
+          recordActivity(`Tambah prestasi: ${rank} - ${title} (${ku})`);
+        }
+
+        enqueueOp('upsert_achievement', { achievement: achPayload });
+        closeAchievementModal();
+        renderAchievementsSection();
+        if (window.lucide) lucide.createIcons();
+        showToast(`Menyimpan prestasi "${title}" & mengunggah foto ke Drive...`);
+
+        try {
+          const res = await flushOutbox(false);
+          if (res.ok) {
+            renderAchievementsSection();
+            if (window.lucide) lucide.createIcons();
+            showToast(`🏆 Prestasi "${title}" sudah tampil di halaman pendaftaran!`);
+          }
+        } finally {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origTxt; }
+        }
+      });
+    }
+
+    const profFormEl = document.getElementById('academyProfileForm');
+    if (profFormEl) {
+      profFormEl.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!canViewFinance()) { showToast('Hanya Admin / Kepala Sekolah yang dapat mengubah profil akademi.'); return; }
+        const profile = {
+          tagline: (document.getElementById('inputProfTagline')?.value || '').trim(),
+          founded: (document.getElementById('inputProfFounded')?.value || '').trim(),
+          location: (document.getElementById('inputProfLocation')?.value || '').trim(),
+          description: (document.getElementById('inputProfDesc')?.value || '').trim()
+        };
+        state.settings.profileTagline = profile.tagline;
+        state.settings.profileFounded = profile.founded;
+        state.settings.profileLocation = profile.location;
+        state.settings.profileDescription = profile.description;
+
+        const btn = document.getElementById('btnSaveAcademyProfile');
+        const origTxt = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyimpan...'; }
+
+        enqueueOp('save_academy_profile', { profile });
+        recordActivity('Perbarui profil singkat halaman pendaftaran');
+        try {
+          const res = await flushOutbox(false);
+          if (res.ok) showToast('Profil Badung United diperbarui & tampil di halaman pendaftaran!');
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+        }
+      });
+    }
 
     document.getElementById('btnExportJson').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });

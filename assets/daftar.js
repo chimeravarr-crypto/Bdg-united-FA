@@ -180,16 +180,145 @@ function setCloudChip(status, text) {
   }
 }
 
+let publicProfileData = {
+  tagline: 'Bergabung Bersama Badung United Football Academy',
+  founded: 'Akademi Sepak Bola Badung, Bali',
+  location: 'Lapangan Umum Mengwi, Badung',
+  description: 'Badung United Football Academy membina talenta sepak bola usia dini mulai KU-6 hingga KU-20 dengan kurikulum latihan terukur, evaluasi performa berkala, dan pengalaman bertanding di turnamen resmi se-Bali.',
+  sessionDays: ['Selasa', 'Kamis', 'Sabtu']
+};
+let publicAchievementsList = [];
+let activePublicAchFilter = 'ALL';
+
+function escapeHtmlPublic(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safePublicPhotoUrl(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  if (s.startsWith('https://lh3.googleusercontent.com/') || s.startsWith('https://drive.google.com/')) return s;
+  return '';
+}
+
+function renderPublicProfile() {
+  const heroTitle = document.getElementById('heroProfileTagline');
+  const foundedEl = document.getElementById('pubProfileFounded');
+  const descEl = document.getElementById('pubProfileDesc');
+  const schedEl = document.getElementById('pubProfileSchedule');
+  const locEl = document.getElementById('pubProfileLocation');
+  const countStatEl = document.getElementById('pubProfileTrophyStat');
+  const heroCountEl = document.getElementById('heroTrophyCount');
+
+  if (heroTitle && publicProfileData.tagline) heroTitle.textContent = publicProfileData.tagline;
+  if (foundedEl) foundedEl.textContent = publicProfileData.founded || 'Badung, Bali';
+  if (descEl) descEl.textContent = publicProfileData.description || '';
+  if (schedEl) schedEl.textContent = (publicProfileData.sessionDays || ['Selasa', 'Kamis', 'Sabtu']).join(' • ');
+  if (locEl) locEl.textContent = publicProfileData.location || 'Badung, Bali';
+  const totalAch = publicAchievementsList.length;
+  if (countStatEl) countStatEl.textContent = totalAch > 0 ? `${totalAch} Prestasi` : 'Aktif Bertanding';
+  if (heroCountEl) heroCountEl.textContent = String(totalAch);
+}
+
+function openPublicAchLightbox(achId) {
+  const item = publicAchievementsList.find(a => a && a.id === achId);
+  const modal = document.getElementById('achPhotoLightbox');
+  if (!item || !modal) return;
+  const safeImg = safePublicPhotoUrl(item.photo);
+  if (!safeImg) return;
+  document.getElementById('achLightboxTitle').textContent = `${item.rank || 'Prestasi'} — ${item.title || ''}${item.ku ? ' (' + item.ku + ')' : ''}`;
+  document.getElementById('achLightboxImg').src = safeImg;
+  const dateText = item.date ? formatDobIndonesia(item.date) : '';
+  document.getElementById('achLightboxCaption').textContent = [dateText, item.caption].filter(Boolean).join(' • ');
+  modal.classList.remove('is-hidden');
+}
+
+function closePublicAchLightbox() {
+  const modal = document.getElementById('achPhotoLightbox');
+  if (modal) modal.classList.add('is-hidden');
+}
+
+function renderPublicAchievements() {
+  const grid = document.getElementById('pubAchievementsGrid');
+  const filterBar = document.getElementById('pubAchFilterBar');
+  if (!grid) return;
+
+  if (filterBar) {
+    filterBar.querySelectorAll('button[data-ach-filter]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.achFilter === activePublicAchFilter);
+    });
+    filterBar.classList.toggle('is-hidden', publicAchievementsList.length === 0);
+  }
+
+  if (publicAchievementsList.length === 0) {
+    grid.innerHTML = `<div class="trophy-empty-box">🏆 Dokumentasi prestasi &amp; piala terbaru Badung United akan segera ditampilkan di sini.</div>`;
+    return;
+  }
+
+  const filtered = activePublicAchFilter === 'ALL'
+    ? publicAchievementsList
+    : publicAchievementsList.filter(a => a && a.rank === activePublicAchFilter);
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="trophy-empty-box">Belum ada prestasi pada kategori <strong>${escapeHtmlPublic(activePublicAchFilter)}</strong>.</div>`;
+    return;
+  }
+
+  const rankBadge = rank => {
+    if (rank === 'Juara 1') return '<span class="trophy-rank-pill is-gold">🏆 Juara 1</span>';
+    if (rank === 'Juara 2') return '<span class="trophy-rank-pill is-silver">🥈 Juara 2</span>';
+    if (rank === 'Juara 3') return '<span class="trophy-rank-pill is-bronze">🥉 Juara 3</span>';
+    return '<span class="trophy-rank-pill is-special">⭐ Penghargaan</span>';
+  };
+
+  grid.innerHTML = filtered.map(a => {
+    const safeImg = safePublicPhotoUrl(a.photo);
+    const dateLabel = a.date ? formatDobIndonesia(a.date) : '';
+    return `
+      <article class="trophy-card">
+        <button type="button" ${safeImg ? `data-zoom-public-ach="${escapeHtmlPublic(a.id)}"` : 'disabled'} class="trophy-photo-btn" aria-label="Perbesar foto prestasi ${escapeHtmlPublic(a.title)}">
+          ${safeImg
+            ? `<img src="${safeImg}" alt="${escapeHtmlPublic(a.title)}" loading="lazy" /><span class="trophy-zoom-tag">🔍 Perbesar Foto</span>`
+            : `<div class="trophy-photo-placeholder"><span style="font-size:2rem;">🏆</span><span>${escapeHtmlPublic((a.rank || 'PRESTASI').toUpperCase())}</span></div>`
+          }
+        </button>
+        <div class="trophy-card-body">
+          <div>
+            <div class="trophy-badges">
+              ${rankBadge(a.rank)}
+              ${a.ku ? `<span class="trophy-ku-pill">${escapeHtmlPublic(a.ku)}</span>` : ''}
+            </div>
+            <h4 class="trophy-card-title">${escapeHtmlPublic(a.title)}</h4>
+            ${a.caption ? `<p class="trophy-card-caption">${escapeHtmlPublic(a.caption)}</p>` : ''}
+          </div>
+          ${dateLabel ? `<div class="trophy-card-date">📅 ${escapeHtmlPublic(dateLabel)}</div>` : ''}
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('button[data-zoom-public-ach]').forEach(btn => {
+    btn.addEventListener('click', () => openPublicAchLightbox(btn.dataset.zoomPublicAch));
+  });
+}
+
 async function fetchPublicAdminInfo() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     setCloudChip('offline', 'Offline — Cek Internet');
+    renderPublicProfile();
+    renderPublicAchievements();
     return;
   }
   setCloudChip('connected', '✓ Siap Mendaftar');
   try {
     const controller = new AbortController();
     const t = setTimeout(() => controller.abort(), 12000);
-    const res = await fetch(`${CONFIG.SYNC_URL}?mode=public_info`, {
+    const res = await fetch(`${CONFIG.SYNC_URL}?mode=public_info&t=${Date.now()}`, {
       redirect: 'follow',
       cache: 'no-store',
       signal: controller.signal
@@ -206,7 +335,25 @@ async function fetchPublicAdminInfo() {
     if (rawLogo && (rawLogo.startsWith('https://lh3.googleusercontent.com/') || rawLogo.startsWith('https://drive.google.com/'))) {
       document.querySelectorAll('.brand-crest, .id-card-crest').forEach(img => { img.src = rawLogo; });
     }
-  } catch (e) {}
+    const prof = (data && data.profile) ? data.profile : {};
+    publicProfileData = {
+      tagline: prof.tagline || (stSet && stSet.profileTagline) || publicProfileData.tagline,
+      founded: prof.founded || (stSet && stSet.profileFounded) || publicProfileData.founded,
+      location: prof.location || (stSet && stSet.profileLocation) || publicProfileData.location,
+      description: prof.description || (stSet && stSet.profileDescription) || publicProfileData.description,
+      sessionDays: Array.isArray(data && data.sessionDays) && data.sessionDays.length === 3
+        ? data.sessionDays
+        : (Array.isArray(stSet && stSet.sessionDays) && stSet.sessionDays.length === 3 ? stSet.sessionDays : publicProfileData.sessionDays)
+    };
+    if (data && Array.isArray(data.achievements)) {
+      publicAchievementsList = data.achievements;
+    }
+    renderPublicProfile();
+    renderPublicAchievements();
+  } catch (e) {
+    renderPublicProfile();
+    renderPublicAchievements();
+  }
 }
 
 /* ---------------- 3 Big Dropdowns untuk Tanggal Lahir ---------------- */
@@ -725,10 +872,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Filter Prestasi & Lightbox Foto Bukti Juara
+  const filterBar = document.getElementById('pubAchFilterBar');
+  if (filterBar) {
+    filterBar.querySelectorAll('button[data-ach-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activePublicAchFilter = btn.dataset.achFilter || 'ALL';
+        renderPublicAchievements();
+      });
+    });
+  }
+  const btnCloseLightbox = document.getElementById('btnCloseAchLightbox');
+  if (btnCloseLightbox) btnCloseLightbox.addEventListener('click', closePublicAchLightbox);
+  const lightboxModal = document.getElementById('achPhotoLightbox');
+  if (lightboxModal) {
+    lightboxModal.addEventListener('click', e => {
+      if (e.target === lightboxModal) closePublicAchLightbox();
+    });
+  }
+
   // Inisialisasi awal
   updateAdminWaUI();
   refreshKuField();
   updatePhotoUI();
   updateLiveCardPreview();
+  renderPublicProfile();
   fetchPublicAdminInfo();
 });

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/daftar.css?v=6" />
+  <link rel="stylesheet" href="assets/daftar.css?v=7" />
   <script src="assets/pwa-install.js" defer></script>
 </head>
 <body>
@@ -63,9 +63,9 @@
 
       <div class="hero-body">
         <div class="hero-eyebrow">Pendaftaran Resmi Siswa Baru</div>
-        <h1 class="hero-title">Bergabung Bersama Badung United Football Academy</h1>
+        <h1 id="heroProfileTagline" class="hero-title">Bergabung Bersama Badung United Football Academy</h1>
         <p class="hero-subtitle">
-          Lengkapi formulir di bawah ini. Kelompok Usia (KU-6 s/d KU-20) terhitung otomatis sesuai tahun lahir, foto wajah disimpan <strong>100% asli tanpa kompresi</strong> untuk Kartu Member.
+          Kenali profil &amp; rekam jejak prestasi kami, lalu lengkapi formulir di bawah ini. Kelompok Usia (KU-6 s/d KU-20) terhitung otomatis, foto wajah disimpan <strong>100% asli tanpa kompresi</strong> untuk Kartu Member.
         </p>
         <div class="hero-meta-strip">
           <span class="hero-meta-item">
@@ -81,11 +81,69 @@
             Verifikasi &amp; ACC Admin Resmi
           </span>
         </div>
+        <div class="hero-cta-row">
+          <a href="#registrationMainSection" class="btn-hero-gold">📝 Langsung Isi Formulir Daftar ↓</a>
+          <a href="#academyAchievementsSection" class="btn-hero-ghost">🏆 Lihat Prestasi Kami (<span id="heroTrophyCount">0</span>)</a>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="page-main">
+    <!-- Showcase: Profil Singkat Badung United & Galeri Prestasi -->
+    <section id="academyShowcaseWrap" class="academy-showcase-wrap" aria-label="Profil dan Prestasi Badung United">
+      <div id="academyProfileSection" class="showcase-card">
+        <div class="showcase-head">
+          <div>
+            <div class="showcase-eyebrow">Tentang Akademi</div>
+            <h2 class="showcase-title">Profil Singkat Badung United Football Academy</h2>
+          </div>
+          <span id="pubProfileFounded" class="profile-founded-pill">Akademi Sepak Bola Badung, Bali</span>
+        </div>
+        <p id="pubProfileDesc" class="profile-desc-text">
+          Badung United Football Academy membina talenta sepak bola usia dini mulai KU-6 hingga KU-20 dengan kurikulum latihan terukur, evaluasi performa berkala, dan pengalaman bertanding di turnamen resmi se-Bali.
+        </p>
+        <div class="profile-stats-grid">
+          <div class="profile-stat-box">
+            <div class="profile-stat-lbl">Kelompok Usia</div>
+            <div class="profile-stat-val">KU-6 s/d KU-20</div>
+          </div>
+          <div class="profile-stat-box">
+            <div class="profile-stat-lbl">Jadwal Latihan</div>
+            <div id="pubProfileSchedule" class="profile-stat-val">Selasa • Kamis • Sabtu</div>
+          </div>
+          <div class="profile-stat-box">
+            <div class="profile-stat-lbl">Homebase Lapangan</div>
+            <div id="pubProfileLocation" class="profile-stat-val">Lapangan Umum Mengwi, Badung</div>
+          </div>
+          <div class="profile-stat-box">
+            <div class="profile-stat-lbl">Prestasi Tercatat</div>
+            <div id="pubProfileTrophyStat" class="profile-stat-val is-gold">Aktif Bertanding</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="academyAchievementsSection" class="showcase-card">
+        <div class="showcase-head">
+          <div>
+            <div class="showcase-eyebrow is-gold">🏆 Wall of Fame</div>
+            <h2 class="showcase-title">Prestasi &amp; Bukti Juara Badung United</h2>
+            <p class="showcase-sub">Dokumentasi kejuaraan &amp; piala yang telah diraih anak-anak Badung United. Klik foto untuk memperbesar.</p>
+          </div>
+          <div id="pubAchFilterBar" class="trophy-filter-bar is-hidden">
+            <button type="button" data-ach-filter="ALL" class="trophy-filter-btn is-active">Semua</button>
+            <button type="button" data-ach-filter="Juara 1" class="trophy-filter-btn">🏆 Juara 1</button>
+            <button type="button" data-ach-filter="Juara 2" class="trophy-filter-btn">🥈 Juara 2</button>
+            <button type="button" data-ach-filter="Juara 3" class="trophy-filter-btn">🥉 Juara 3</button>
+            <button type="button" data-ach-filter="Penghargaan" class="trophy-filter-btn">⭐ Khusus</button>
+          </div>
+        </div>
+        <div id="pubAchievementsGrid" class="trophy-cards-grid">
+          <div class="trophy-empty-box">⏳ Memuat dokumentasi prestasi Badung United...</div>
+        </div>
+      </div>
+    </section>
+
     <!-- Section 1: Form + Live ID Card Preview -->
     <section id="registrationMainSection" class="registration-layout">
       <!-- Registration Form Card -->
@@ -552,12 +610,26 @@
     </section>
   </main>
 
+  <!-- Lightbox Modal Foto Bukti Juara -->
+  <div id="achPhotoLightbox" class="ach-lightbox-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="achLightboxTitle">
+    <div class="ach-lightbox-card">
+      <div class="ach-lightbox-head">
+        <h3 id="achLightboxTitle" class="ach-lightbox-title">Dokumentasi Prestasi</h3>
+        <button type="button" id="btnCloseAchLightbox" class="ach-lightbox-close" aria-label="Tutup foto">✕ Tutup</button>
+      </div>
+      <div class="ach-lightbox-body">
+        <img id="achLightboxImg" src="" alt="Foto bukti juara Badung United" class="ach-lightbox-img" />
+        <p id="achLightboxCaption" class="ach-lightbox-caption"></p>
+      </div>
+    </div>
+  </div>
+
   <footer class="site-footer">
     &copy; <span id="footerYear">2026</span> <strong>Badung United Football Academy</strong> • Sistem Pendaftaran Resmi Terintegrasi
   </footer>
 
   <div id="toastBar" class="toast-bar" role="status" aria-live="polite"></div>
 
-  <script src="assets/daftar.js?v=6"></script>
+  <script src="assets/daftar.js?v=7"></script>
 </body>
 </html>

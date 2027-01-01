@@ -108,7 +108,7 @@ function doGet(e) {
       });
     }
 
-    // 2. Info publik aman (hanya nama akademi, logo, WA admin, hari sesi — nol data anak/PIN)
+    // 2. Info publik aman (nama akademi, logo, profil singkat, galeri prestasi, WA admin, hari sesi — nol data anak/PIN)
     if (mode === 'public_info' || mode === 'auth') {
       var stPub = loadStateObject_(false);
       var setPub = (stPub && stPub.settings) ? stPub.settings : {};
@@ -118,6 +118,26 @@ function doGet(e) {
         ? setPub.sessionDays
         : ['Selasa', 'Kamis', 'Sabtu'];
       var pubLogo = isAllowedPhotoUrl_(setPub.customLogo) ? setPub.customLogo : '';
+      var pubProfile = {
+        tagline: String(setPub.profileTagline || 'Membentuk Karakter & Prestasi Pesepakbola Muda Badung').trim(),
+        founded: String(setPub.profileFounded || 'Akademi Sepak Bola Badung, Bali').trim(),
+        location: String(setPub.profileLocation || 'Lapangan Umum Mengwi, Badung').trim(),
+        description: String(setPub.profileDescription || 'Badung United Football Academy membina talenta sepak bola usia dini mulai KU-6 hingga KU-20 dengan kurikulum latihan terukur, evaluasi performa berkala, dan pengalaman bertanding di turnamen resmi se-Bali.').trim()
+      };
+      var pubAchievements = (stPub && Array.isArray(stPub.achievements) ? stPub.achievements : [])
+        .filter(function(a) { return a && a.title; })
+        .map(function(a) {
+          return {
+            id: String(a.id || ''),
+            rank: String(a.rank || 'Juara 1'),
+            title: String(a.title || ''),
+            ku: String(a.ku || 'Semua KU'),
+            date: String(a.date || ''),
+            caption: String(a.caption || ''),
+            photo: isAllowedPhotoUrl_(a.photo) ? a.photo : '',
+            photoDriveId: String(a.photoDriveId || '')
+          };
+        });
       return jsonResponse_({
         ok: true,
         apiVersion: BUFA_API_VERSION,
@@ -126,11 +146,17 @@ function doGet(e) {
         adminWaPhone: pubWa,
         sessionDays: pubDays,
         customLogo: pubLogo,
+        profile: pubProfile,
+        achievements: pubAchievements,
         settings: {
           academyName: pubName,
           adminWaPhone: pubWa,
           sessionDays: pubDays,
-          customLogo: pubLogo
+          customLogo: pubLogo,
+          profileTagline: pubProfile.tagline,
+          profileFounded: pubProfile.founded,
+          profileLocation: pubProfile.location,
+          profileDescription: pubProfile.description
         }
       });
     }
@@ -603,7 +629,7 @@ function doPost(e) {
       }
 
       var appliedOpIds = [];
-      var photoUpdates = { students: {}, pendingRegistrations: {} };
+      var photoUpdates = { students: {}, pendingRegistrations: {}, achievements: {} };
       var actionPass = String(payload.actionPassword || '');
 
       for (var oi = 0; oi < ops.length; oi++) {
@@ -1090,6 +1116,102 @@ function applySingleOp_(st, actor, op, actionPass, photoUpdates) {
       return true;
     });
     if (foundTrn) prependActivityLog_(st, actor.nama, 'Hapus jadwal ' + (foundTrn.type || 'Turnamen') + ': ' + foundTrn.title);
+    return { ok: true };
+  }
+
+  // 12b. Tambah / Edit Prestasi & Foto Bukti Juara (Khusus Admin & Kepala Sekolah)
+  if (t === 'upsert_achievement') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat mengelola prestasi akademi.' };
+    if (!Array.isArray(st.achievements)) st.achievements = [];
+    var achIn = p.achievement || {};
+    var achTitle = String(achIn.title || '').trim().substring(0, 120);
+    if (!achTitle) return { ok: false, error: 'Nama turnamen / prestasi wajib diisi.' };
+    var allowedRanks = { 'Juara 1': true, 'Juara 2': true, 'Juara 3': true, 'Penghargaan': true };
+    var achRank = allowedRanks[String(achIn.rank || '').trim()] ? String(achIn.rank).trim() : 'Juara 1';
+    var achId = String(achIn.id || ('ach_' + Date.now() + '_' + randomHex_(3)));
+
+    var existingAchIdx = -1;
+    for (var ai = 0; ai < st.achievements.length; ai++) {
+      if (st.achievements[ai] && st.achievements[ai].id === achId) { existingAchIdx = ai; break; }
+    }
+    var existingAch = existingAchIdx >= 0 ? st.achievements[existingAchIdx] : null;
+
+    var achPhoto = existingAch ? (existingAch.photo || '') : '';
+    var achPhotoDriveId = existingAch ? (existingAch.photoDriveId || '') : '';
+    var achPhotoDl = existingAch ? (existingAch.photoDownloadUrl || '') : '';
+
+    if (achIn.photo === '') {
+      achPhoto = '';
+      achPhotoDriveId = '';
+      achPhotoDl = '';
+    } else if (isBase64Image_(achIn.photo)) {
+      var upAch = saveBase64PhotoToDrive_(achIn.photo, 'prestasi_' + achTitle, achIn.photoMeta || null);
+      if (upAch) {
+        achPhoto = upAch.viewUrl;
+        achPhotoDriveId = upAch.fileId;
+        achPhotoDl = upAch.downloadUrl;
+        if (photoUpdates && photoUpdates.achievements) {
+          photoUpdates.achievements[achId] = { photo: achPhoto, photoDriveId: achPhotoDriveId, photoDownloadUrl: achPhotoDl };
+        }
+      }
+    } else if (isAllowedPhotoUrl_(achIn.photo)) {
+      achPhoto = achIn.photo;
+      if (achIn.photoDriveId) achPhotoDriveId = String(achIn.photoDriveId);
+      if (achIn.photoDownloadUrl) achPhotoDl = String(achIn.photoDownloadUrl);
+    }
+
+    var cleanAch = {
+      id: achId,
+      rank: achRank,
+      title: achTitle,
+      ku: String(achIn.ku || 'Semua KU').trim().substring(0, 60),
+      date: String(achIn.date || '').trim().substring(0, 20),
+      caption: String(achIn.caption || '').trim().substring(0, 280),
+      tournamentId: String(achIn.tournamentId || '').trim().substring(0, 60),
+      photo: achPhoto,
+      photoDriveId: achPhotoDriveId,
+      photoDownloadUrl: achPhotoDl,
+      updatedBy: actor.nama,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (existingAchIdx >= 0) {
+      cleanAch.createdAt = existingAch.createdAt || cleanAch.updatedAt;
+      st.achievements[existingAchIdx] = cleanAch;
+      prependActivityLog_(st, actor.nama, 'Edit prestasi: ' + achRank + ' - ' + achTitle);
+    } else {
+      cleanAch.createdAt = cleanAch.updatedAt;
+      st.achievements.unshift(cleanAch);
+      if (st.achievements.length > 100) st.achievements = st.achievements.slice(0, 100);
+      prependActivityLog_(st, actor.nama, 'Tambah prestasi: ' + achRank + ' - ' + achTitle + ' (' + cleanAch.ku + ')');
+    }
+    return { ok: true };
+  }
+
+  // 12c. Hapus Prestasi (Admin/Kepsek + Password Rahasia)
+  if (t === 'delete_achievement') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat menghapus prestasi.' };
+    if (!verifyActionGuardPassword_(actionPass)) return { ok: false, authActionError: true, error: 'Kata sandi otorisasi tidak sesuai.' };
+    var daId = String(p.achId || '');
+    var foundAch = null;
+    st.achievements = (st.achievements || []).filter(function(x) {
+      if (x && x.id === daId) { foundAch = x; return false; }
+      return true;
+    });
+    if (foundAch) prependActivityLog_(st, actor.nama, 'Hapus prestasi: ' + foundAch.title);
+    return { ok: true };
+  }
+
+  // 12d. Simpan Profil Singkat Akademi di Halaman Pendaftaran (Admin & Kepala Sekolah)
+  if (t === 'save_academy_profile') {
+    if (!isFinanceRole) return { ok: false, error: 'Hanya Admin/Kepala Sekolah yang dapat mengubah profil akademi.' };
+    if (!st.settings) st.settings = {};
+    var pr = p.profile || {};
+    if (pr.tagline !== undefined) st.settings.profileTagline = String(pr.tagline || '').trim().substring(0, 160);
+    if (pr.founded !== undefined) st.settings.profileFounded = String(pr.founded || '').trim().substring(0, 80);
+    if (pr.location !== undefined) st.settings.profileLocation = String(pr.location || '').trim().substring(0, 140);
+    if (pr.description !== undefined) st.settings.profileDescription = String(pr.description || '').trim().substring(0, 600);
+    prependActivityLog_(st, actor.nama, 'Perbarui profil singkat halaman pendaftaran');
     return { ok: true };
   }
 
@@ -2004,6 +2126,7 @@ function ensureStateShape_(st) {
   if (!Array.isArray(st.leaveRequests)) st.leaveRequests = [];
   if (!Array.isArray(st.handledLeaveIds)) st.handledLeaveIds = [];
   if (!Array.isArray(st.tournaments)) st.tournaments = [];
+  if (!Array.isArray(st.achievements)) st.achievements = [];
   if (!Array.isArray(st.users)) st.users = [];
   if (!Array.isArray(st.activityLog)) st.activityLog = [];
   if (!Array.isArray(st._appliedOpIds)) st._appliedOpIds = [];
