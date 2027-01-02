@@ -24,6 +24,7 @@ const PORTAL_LIB_URLS = {
 const _portalLibPromises = {};
 let activeAdminWa = LEAVE_CONFIG.ADMIN_WA_FALLBACK;
 let activePortalToken = '';
+let portalSessionRemembered = false;
 let verifiedStudent = null;
 let portalTournaments = [];
 let portalMyLeaves = [];
@@ -44,16 +45,21 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function safePhotoUrl(url) {
+function safePhotoUrlRaw(url) {
   const s = String(url || '').trim();
   if (!s) return '';
   if (s.startsWith('https://lh3.googleusercontent.com/') ||
       s.startsWith('https://drive.google.com/') ||
       /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(s) ||
       s.startsWith('assets/')) {
-    return escapeHtml(s);
+    return s;
   }
   return '';
+}
+
+function safePhotoUrl(url) {
+  const raw = safePhotoUrlRaw(url);
+  return raw ? escapeHtml(raw) : '';
 }
 
 function getLocalYmd(dateObj = new Date()) {
@@ -391,7 +397,7 @@ function applyPortalSettings(stSet) {
     populateSessionOptions();
   }
   if (stSet.customLogo) {
-    const safeLogo = safePhotoUrl(stSet.customLogo);
+    const safeLogo = safePhotoUrlRaw(stSet.customLogo);
     if (safeLogo) {
       document.querySelectorAll('.brand-crest').forEach(img => { img.src = safeLogo; });
     }
@@ -521,104 +527,114 @@ async function decodeMemberCardFromGalleryFile(file) {
     if (window.createImageBitmap) bitmap = await createImageBitmap(file);
   } catch (e) {}
 
-  if (bitmap) {
-    const nativeHit = await tryNativeDetectorPortal(bitmap);
-    if (nativeHit) return nativeHit;
-  }
-
-  const img = bitmap || await new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const im = new Image();
-    im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
-    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('IMAGE_LOAD_FAILED')); };
-    im.src = url;
-  });
-
-  const iw = img.width || img.naturalWidth;
-  const ih = img.height || img.naturalHeight;
-
-  const makeCropCanvas = (sx, sy, sw, sh, maxDim, bwBoost) => {
-    const scale = Math.min(1.5, maxDim / Math.max(1, sw, sh));
-    const cw = Math.max(80, Math.round(sw * scale));
-    const ch = Math.max(80, Math.round(sh * scale));
-    const c = document.createElement('canvas');
-    c.width = cw;
-    c.height = ch;
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, cw, ch);
-    ctx.imageSmoothingEnabled = !bwBoost;
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
-    if (bwBoost) {
-      const idata = ctx.getImageData(0, 0, cw, ch);
-      const d = idata.data;
-      let sum = 0;
-      for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      const thresh = (sum / (d.length / 4)) * 0.88;
-      for (let i = 0; i < d.length; i += 4) {
-        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        const v = g < thresh ? 0 : 255;
-        d[i] = d[i + 1] = d[i + 2] = v;
-        d[i + 3] = 255;
-      }
-      ctx.putImageData(idata, 0, 0);
+  try {
+    if (bitmap) {
+      const nativeHit = await tryNativeDetectorPortal(bitmap);
+      if (nativeHit) return nativeHit;
     }
-    return c;
-  };
 
-  // Multi-stage crops tailored for Badung United HD Member Card (QR di kanan bawah) + screenshot / foto biasa
-  const crops = [
-    { c: makeCropCanvas(Math.floor(iw * 0.58), Math.floor(ih * 0.72), Math.ceil(iw * 0.42), Math.ceil(ih * 0.28), 800, false), name: 'qr_br.png' },
-    { c: makeCropCanvas(0, Math.floor(ih * 0.72), iw, Math.ceil(ih * 0.28), 1400, false), name: 'bottom_strip.png' },
-    { c: makeCropCanvas(0, 0, iw, ih, 1100, false), name: 'full_1100.png' },
-    { c: makeCropCanvas(0, 0, iw, ih, 680, false), name: 'full_680.png' },
-    { c: makeCropCanvas(Math.floor(iw * 0.1), Math.floor(ih * 0.18), Math.ceil(iw * 0.8), Math.ceil(ih * 0.64), 1000, false), name: 'center.png' },
-    { c: makeCropCanvas(Math.floor(iw * 0.58), Math.floor(ih * 0.72), Math.ceil(iw * 0.42), Math.ceil(ih * 0.28), 800, true), name: 'qr_br_bw.png' },
-    { c: makeCropCanvas(0, Math.floor(ih * 0.72), iw, Math.ceil(ih * 0.28), 1400, true), name: 'bottom_bw.png' }
-  ];
-
-  // Stage 1: Bundled local jsQR (instant, works identically on iOS Safari & Android Chrome)
-  for (const item of crops) {
-    const qrHit = tryJsQrPortal(item.c);
-    if (qrHit) return qrHit;
-  }
-
-  // Stage 2: Native hardware BarcodeDetector on crops
-  for (const item of crops) {
-    const detHit = await tryNativeDetectorPortal(item.c);
-    if (detHit) return detHit;
-  }
-
-  // Stage 3: Fallback ke Html5Qrcode untuk Kartu Member lama yang hanya punya Barcode garis (tanpa QR)
-  await ensurePortalLib('html5qrcode');
-  if (window.Html5Qrcode) {
-    let hiddenHost = document.getElementById('portalHiddenDecoderHost');
-    if (!hiddenHost) {
-      hiddenHost = document.createElement('div');
-      hiddenHost.id = 'portalHiddenDecoderHost';
-      hiddenHost.style.display = 'none';
-      document.body.appendChild(hiddenHost);
-    }
-    const formats = window.Html5QrcodeSupportedFormats ? [
-      Html5QrcodeSupportedFormats.QR_CODE,
-      Html5QrcodeSupportedFormats.CODE_128,
-      Html5QrcodeSupportedFormats.CODE_39,
-      Html5QrcodeSupportedFormats.EAN_13
-    ] : undefined;
-    const scanner = new Html5Qrcode('portalHiddenDecoderHost', {
-      formatsToSupport: formats,
-      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-      verbose: false
+    const img = bitmap || await new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
+      im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('IMAGE_LOAD_FAILED')); };
+      im.src = url;
     });
-    try { return await scanner.scanFile(file, false); } catch (e) {}
-    for (const item of crops.slice(0, 4)) {
-      const pngFile = await canvasToPngFilePortal(item.c, item.name);
-      if (!pngFile) continue;
-      try { return await scanner.scanFile(pngFile, false); } catch (e) {}
+
+    const iw = img.width || img.naturalWidth;
+    const ih = img.height || img.naturalHeight;
+
+    const makeCropCanvas = (sx, sy, sw, sh, maxDim, bwBoost) => {
+      const scale = Math.min(1.5, maxDim / Math.max(1, sw, sh));
+      const cw = Math.max(80, Math.round(sw * scale));
+      const ch = Math.max(80, Math.round(sh * scale));
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.imageSmoothingEnabled = !bwBoost;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+      if (bwBoost) {
+        const idata = ctx.getImageData(0, 0, cw, ch);
+        const d = idata.data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const thresh = (sum / (d.length / 4)) * 0.88;
+        for (let i = 0; i < d.length; i += 4) {
+          const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          const v = g < thresh ? 0 : 255;
+          d[i] = d[i + 1] = d[i + 2] = v;
+          d[i + 3] = 255;
+        }
+        ctx.putImageData(idata, 0, 0);
+      }
+      return c;
+    };
+
+    // Multi-stage crops tailored for Badung United HD Member Card (QR di kanan bawah) + screenshot / foto biasa
+    const crops = [
+      { c: makeCropCanvas(Math.floor(iw * 0.58), Math.floor(ih * 0.72), Math.ceil(iw * 0.42), Math.ceil(ih * 0.28), 800, false), name: 'qr_br.png' },
+      { c: makeCropCanvas(0, Math.floor(ih * 0.72), iw, Math.ceil(ih * 0.28), 1400, false), name: 'bottom_strip.png' },
+      { c: makeCropCanvas(0, 0, iw, ih, 1100, false), name: 'full_1100.png' },
+      { c: makeCropCanvas(0, 0, iw, ih, 680, false), name: 'full_680.png' },
+      { c: makeCropCanvas(Math.floor(iw * 0.1), Math.floor(ih * 0.18), Math.ceil(iw * 0.8), Math.ceil(ih * 0.64), 1000, false), name: 'center.png' },
+      { c: makeCropCanvas(Math.floor(iw * 0.58), Math.floor(ih * 0.72), Math.ceil(iw * 0.42), Math.ceil(ih * 0.28), 800, true), name: 'qr_br_bw.png' },
+      { c: makeCropCanvas(0, Math.floor(ih * 0.72), iw, Math.ceil(ih * 0.28), 1400, true), name: 'bottom_bw.png' }
+    ];
+
+    // Stage 1: Bundled local jsQR (instant, works identically on iOS Safari & Android Chrome)
+    for (const item of crops) {
+      const qrHit = tryJsQrPortal(item.c);
+      if (qrHit) return qrHit;
+    }
+
+    // Stage 2: Native hardware BarcodeDetector on crops
+    for (const item of crops) {
+      const detHit = await tryNativeDetectorPortal(item.c);
+      if (detHit) return detHit;
+    }
+
+    // Stage 3: Fallback ke Html5Qrcode untuk Kartu Member lama yang hanya punya Barcode garis (tanpa QR)
+    await ensurePortalLib('html5qrcode');
+    if (window.Html5Qrcode) {
+      let hiddenHost = document.getElementById('portalHiddenDecoderHost');
+      if (!hiddenHost) {
+        hiddenHost = document.createElement('div');
+        hiddenHost.id = 'portalHiddenDecoderHost';
+        hiddenHost.style.display = 'none';
+        document.body.appendChild(hiddenHost);
+      }
+      const formats = window.Html5QrcodeSupportedFormats ? [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.EAN_13
+      ] : undefined;
+      const scanner = new Html5Qrcode('portalHiddenDecoderHost', {
+        formatsToSupport: formats,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false
+      });
+      try {
+        try { return await scanner.scanFile(file, false); } catch (e) {}
+        for (const item of crops.slice(0, 4)) {
+          const pngFile = await canvasToPngFilePortal(item.c, item.name);
+          if (!pngFile) continue;
+          try { return await scanner.scanFile(pngFile, false); } catch (e) {}
+        }
+      } finally {
+        try { await scanner.clear(); } catch (e) {}
+      }
+    }
+
+    throw new Error('NOT_FOUND');
+  } finally {
+    if (bitmap && typeof bitmap.close === 'function') {
+      try { bitmap.close(); } catch (e) {}
     }
   }
-
-  throw new Error('NOT_FOUND');
 }
 
 async function handleGalleryPhotoPick(file) {
@@ -986,8 +1002,9 @@ function applyVerifiedPortalPayload(res, rememberMe) {
   portalMyLeaves = Array.isArray(res.myLeaves) ? res.myLeaves : [];
   if (res.settings) applyPortalSettings(res.settings);
 
+  portalSessionRemembered = Boolean(rememberMe);
   if (res.portalToken) {
-    if (rememberMe) savePortalToken(res.portalToken);
+    if (portalSessionRemembered) savePortalToken(res.portalToken);
     else activePortalToken = res.portalToken;
   }
 
@@ -1022,10 +1039,17 @@ function resetToVerifyStep(clearSaved = true) {
   verifiedStudent = null;
   portalTournaments = [];
   portalMyLeaves = [];
+  portalSessionRemembered = false;
+  showAllKuTournaments = false;
   if (clearSaved) {
     if (prevTok) portalApiPost({ action: 'portal_logout', portalToken: prevTok }, 8000).catch(() => {});
     savePortalToken('');
+  } else {
+    activePortalToken = '';
   }
+  const verifyFormEl = document.getElementById('verifyMemberForm');
+  if (verifyFormEl) verifyFormEl.reset();
+  setScanFeedback('', '');
   document.getElementById('leaveForm').reset();
   const today = getLocalYmd();
   const dateInp = document.getElementById('inputLeaveDate');
@@ -1152,10 +1176,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const res = await portalApiPost({ action: 'portal_verify', portalToken: activePortalToken }, 35000);
       if (res && res.ok === true && res.student) {
-        applyVerifiedPortalPayload(res, Boolean(loadSavedPortalToken()));
+        applyVerifiedPortalPayload(res, portalSessionRemembered);
         showToast('Jadwal & skuad terbaru berhasil dimuat!');
       } else if (res && res.portalExpired) {
-        resetToVerifyStep(true);
+        resetToVerifyStep(portalSessionRemembered);
         setVerifyAlert('Sesi Anda sudah berakhir. Silakan masuk lagi dengan Kartu Member & Tanggal Lahir.');
       } else {
         showToast((res && res.error) || 'Gagal memuat ulang data.');
@@ -1177,9 +1201,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else if (res && res.portalExpired) {
           savePortalToken('');
           setCloudChip('connected', '✓ Siap');
+        } else {
+          setCloudChip('connected', '✓ Siap');
         }
       })
-      .catch(() => setCloudChip('connected', '✓ Siap'));
+      .catch(() => setCloudChip('offline', 'Cek Internet'));
   }
 
   // Form Step 1: Verifikasi Server-Side (Kode Member + Tanggal Lahir)
@@ -1240,7 +1266,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  document.getElementById('btnChangeMember').addEventListener('click', () => resetToVerifyStep(true));
+  document.getElementById('btnChangeMember').addEventListener('click', () => resetToVerifyStep(portalSessionRemembered));
 
   // Form Step 2: Kirim Pengajuan Izin (Strict JSON — Zero Fake Success!)
   const leaveForm = document.getElementById('leaveForm');
@@ -1295,7 +1321,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }, 40000);
 
       if (res && res.portalExpired) {
-        resetToVerifyStep(true);
+        resetToVerifyStep(portalSessionRemembered);
         setVerifyAlert('Sesi Anda sudah berakhir. Silakan masuk ulang lalu kirim izin lagi ya.');
         return;
       }
@@ -1311,7 +1337,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       renderMyLeaves();
       renderSuccessScreen(savedLeave);
-      showToast('Pengajuan izin berhasil diterima Pelatih! ✓');
+      showToast(res.duplicate
+        ? 'Izin untuk tanggal & jenis ini sudah tercatat sebelumnya.'
+        : 'Pengajuan izin berhasil diterima Pelatih! ✓');
     } catch (err) {
       setLeaveAlert(friendlyError(err, 'Pengajuan izin belum terkirim karena koneksi terputus. Coba kirim lagi saat sinyal stabil ya.'));
     } finally {

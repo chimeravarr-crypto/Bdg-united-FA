@@ -13,7 +13,7 @@ const CONFIG = {
   ADMIN_WA_LABEL_PLACEHOLDER: '+62 895-3868-67457',
   KU_MIN: 6,
   KU_MAX: 20,
-  MAX_RAW_PHOTO_BYTES: 15 * 1024 * 1024, // ~15 MB (20 MB base64 cap di server)
+  MAX_RAW_PHOTO_BYTES: Math.floor(14.5 * 1024 * 1024), // ~14.5 MB agar base64 aman di bawah batas 20 MB server
   POSITION_MAP: {
     'Kiper': 'Penjaga Gawang (Kiper)',
     'Bek': 'Bek (Defender)',
@@ -324,7 +324,11 @@ async function fetchPublicAdminInfo() {
       signal: controller.signal
     });
     clearTimeout(t);
-    if (!res.ok) return;
+    if (!res.ok) {
+      renderPublicProfile();
+      renderPublicAchievements();
+      return;
+    }
     const data = JSON.parse((await res.text()) || '{}');
     const stSet = (data && data.settings) ? data.settings : data;
     if (stSet && stSet.adminWaPhone && normalizeWaNumber(stSet.adminWaPhone)) {
@@ -464,19 +468,29 @@ function processCloseUpPhoto(file) {
       reject(new Error('Foto iPhone ini berformat HEIC yang belum didukung browser. Caranya mudah: buka foto di Galeri → ambil Screenshot (atau kirim lewat WA lalu simpan) → pilih foto hasil tersebut ya!'));
       return;
     }
-    if (!ftype.startsWith('image/')) {
-      reject(new Error('File harus berupa gambar foto (JPG, PNG, atau WEBP).'));
+    const allowedMime = /^image\/(jpeg|jpg|png|webp|gif)$/.test(ftype);
+    const allowedExt = /\.(jpe?g|png|webp|gif)$/.test(fname);
+    if (!allowedMime && !(ftype === '' && allowedExt)) {
+      reject(new Error('Format foto harus JPG, PNG, WEBP, atau GIF. Format SVG/BMP/TIFF tidak didukung untuk ID Card.'));
       return;
     }
     if (file.size > CONFIG.MAX_RAW_PHOTO_BYTES) {
-      reject(new Error(`Ukuran foto (${formatFileSize(file.size)}) melebihi batas 15 MB. Silakan pilih foto lain yang ukurannya di bawah 15 MB ya.`));
+      reject(new Error(`Ukuran foto (${formatFileSize(file.size)}) melebihi batas 14,5 MB. Silakan pilih foto lain yang ukurannya lebih kecil ya.`));
       return;
     }
 
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Gagal membaca file foto. Coba pilih ulang ya.'));
     reader.onload = ev => {
-      const originalDataUrl = ev.target.result;
+      const originalDataUrl = String(ev.target.result || '');
+      if (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(originalDataUrl)) {
+        reject(new Error('Format foto harus JPG, PNG, WEBP, atau GIF. Jika memakai iPhone, ambil screenshot foto terlebih dahulu ya.'));
+        return;
+      }
+      if (originalDataUrl.length > 20 * 1024 * 1024) {
+        reject(new Error('Ukuran data foto melebihi batas unggah server (maksimal ~14,5 MB). Silakan pilih foto lain ya.'));
+        return;
+      }
       // Validasi gambar tanpa mengompresi atau mengubah 1 piksel pun!
       const img = new Image();
       img.onerror = () => reject(new Error('Format gambar tidak terbaca. Jika memakai iPhone (HEIC), coba screenshot fotonya lalu pilih hasil screenshot tersebut ya.'));
@@ -645,6 +659,8 @@ function renderSuccessScreen(reg) {
 
 function resetRegistrationForm() {
   document.getElementById('registrationForm').reset();
+  const regDobMonth = document.getElementById('regDobMonth');
+  if (regDobMonth) regDobMonth.dispatchEvent(new Event('change'));
   croppedPhotoDataUrl = '';
   uploadedPhotoMeta = null;
   document.getElementById('inputPhoto').value = '';

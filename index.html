@@ -20,6 +20,7 @@
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     .tab-active { background-color: #059669; color: #ffffff; }
+    .print-only-inline { display: none; }
     @media (max-width: 640px) {
       input, select, textarea { font-size: 16px !important; }
     }
@@ -28,6 +29,7 @@
       body { background: #ffffff !important; color: #0f172a !important; }
       .no-print { display: none !important; }
       .print-only { display: block !important; }
+      .print-only-inline { display: inline !important; }
       .print-card { box-shadow: none !important; border: none !important; padding: 0 !important; }
       * {
         -webkit-print-color-adjust: exact !important;
@@ -360,7 +362,7 @@
             </div>
             <div class="min-w-0">
               <div data-beranda-base-title="Rapor & PDF" class="text-base sm:text-lg font-extrabold text-slate-900">3. Rapor &amp; PDF</div>
-              <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Lihat rapor 4 halaman lengkap lalu cetak atau unduh PDF.</p>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Lihat rapor 6 halaman lengkap lalu cetak atau unduh PDF.</p>
             </div>
           </button>
 
@@ -390,7 +392,7 @@
             </div>
             <div class="min-w-0">
               <div data-beranda-base-title="Data Siswa" class="text-base sm:text-lg font-extrabold text-slate-900">6. Data Siswa</div>
-              <p id="berandaSiswaDesc" class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Tambah/edit pemain (KU-4 s/d KU-21), cetak Kartu Member, &amp; kelulusan.</p>
+              <p id="berandaSiswaDesc" class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Tambah/edit pemain (KU-6 s/d KU-20), cetak Kartu Member, &amp; kelulusan.</p>
             </div>
           </button>
 
@@ -430,6 +432,16 @@
                 <span id="berandaPendingBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold shrink-0">0 Baru</span>
               </div>
               <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Verifikasi &amp; ACC pendaftar dari website pendaftaran sebelum masuk Data Siswa.</p>
+            </div>
+          </button>
+
+          <button type="button" data-go-tab="jersey" class="beranda-card text-left bg-white hover:bg-emerald-50 border-2 border-emerald-200 rounded-3xl p-5 shadow-sm flex items-start gap-4 transition">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="shirt" class="w-7 h-7"></i>
+            </div>
+            <div class="min-w-0">
+              <div data-beranda-base-title="Jersey / Baju" class="text-base sm:text-lg font-extrabold text-slate-900">Jersey / Baju</div>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">Rekap total cetak baju per ukuran (S Anak s/d XXL) &amp; status penerimaan jersey.</p>
             </div>
           </button>
         </div>
@@ -484,8 +496,6 @@
           <div class="flex flex-wrap items-center gap-2">
             <select id="absensiFilterKu" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
               <option value="ALL">Semua Kelompok</option>
-              <option value="KU-4">KU-4</option>
-              <option value="KU-5">KU-5</option>
               <option value="KU-6">KU-6</option>
               <option value="KU-7">KU-7</option>
               <option value="KU-8">KU-8</option>
@@ -501,7 +511,6 @@
               <option value="KU-18">KU-18</option>
               <option value="KU-19">KU-19</option>
               <option value="KU-20">KU-20</option>
-              <option value="KU-21">KU-21</option>
             </select>
             <button id="btnInviteAllWa" class="px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 transition">
               <i data-lucide="send" class="w-4 h-4"></i> Undang Semua
@@ -702,8 +711,6 @@
             <input id="rekapSearchInput" type="text" placeholder="Cari nama siswa..." class="text-xs sm:text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             <select id="rekapFilterKu" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
               <option value="ALL">Semua KU</option>
-              <option value="KU-4">KU-4</option>
-              <option value="KU-5">KU-5</option>
               <option value="KU-6">KU-6</option>
               <option value="KU-7">KU-7</option>
               <option value="KU-8">KU-8</option>
@@ -719,7 +726,6 @@
               <option value="KU-18">KU-18</option>
               <option value="KU-19">KU-19</option>
               <option value="KU-20">KU-20</option>
-              <option value="KU-21">KU-21</option>
             </select>
           </div>
         </div>
@@ -773,8 +779,6 @@
               <select id="sppMonthSelect" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
               <select id="sppFilterKu" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
                 <option value="ALL">Semua KU</option>
-                <option value="KU-4">KU-4</option>
-                <option value="KU-5">KU-5</option>
                 <option value="KU-6">KU-6</option>
                 <option value="KU-7">KU-7</option>
                 <option value="KU-8">KU-8</option>
@@ -790,7 +794,6 @@
                 <option value="KU-18">KU-18</option>
                 <option value="KU-19">KU-19</option>
                 <option value="KU-20">KU-20</option>
-                <option value="KU-21">KU-21</option>
               </select>
               <select id="sppFilterStatus" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
                 <option value="ALL">Semua Status</option>
@@ -914,7 +917,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-slate-900">Daftar Siswa Akademi</h2>
-            <p class="text-xs text-slate-500">Filter siswa per Kelompok Usia (KU-4 s/d KU-21), cari nama/kode member, atau cetak Kartu Member.</p>
+            <p class="text-xs text-slate-500">Filter siswa per Kelompok Usia (KU-6 s/d KU-20), cari nama/kode member, atau cetak Kartu Member.</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span id="siswaCountBadge" class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">0 Siswa</span>
@@ -930,8 +933,6 @@
             <label for="siswaFilterKu" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Kelompok Usia (KU)</label>
             <select id="siswaFilterKu" class="w-full text-xs sm:text-sm font-semibold border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
               <option value="ALL">Semua Kelompok Usia (KU)</option>
-              <option value="KU-4">KU-4</option>
-              <option value="KU-5">KU-5</option>
               <option value="KU-6">KU-6</option>
               <option value="KU-7">KU-7</option>
               <option value="KU-8">KU-8</option>
@@ -947,7 +948,6 @@
               <option value="KU-18">KU-18</option>
               <option value="KU-19">KU-19</option>
               <option value="KU-20">KU-20</option>
-              <option value="KU-21">KU-21</option>
             </select>
           </div>
           <div>
@@ -1640,8 +1640,6 @@
           <div>
             <label for="inputStudentKu" class="block text-xs font-semibold text-slate-600 mb-1">Kelompok Umur</label>
             <select id="inputStudentKu" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="KU-4">KU-4</option>
-              <option value="KU-5">KU-5</option>
               <option value="KU-6">KU-6</option>
               <option value="KU-7">KU-7</option>
               <option value="KU-8">KU-8</option>
@@ -1657,7 +1655,6 @@
               <option value="KU-18">KU-18</option>
               <option value="KU-19">KU-19</option>
               <option value="KU-20">KU-20</option>
-              <option value="KU-21">KU-21</option>
             </select>
           </div>
           <div>
@@ -2122,8 +2119,7 @@
     const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbw8lsDu7RW93wUvQaHfSeuE6ZuZUZKi8O5EcW6pPvqnOyfZYZ4-7ut5kuHdhKj-mgSqhA/exec';
     const SESSIONS_PER_WEEK = 3;
     const DEFAULT_ADMIN_WA = '62895386867457';
-    const ACTION_GUARD_SALT = 'BUFA_GUARD_v3::';
-    const ACTION_GUARD_HASH = 'fddfbd594b7d9a5b6fa245ce93055fa5aad9ed11553465eed4727137bd6bb944';
+    // Otorisasi kata sandi aksi destruktif diverifikasi penuh di server (verifyActionGuardPassword_)
 
     /* ---------------- Pure-JS SHA-256 (bekerja di semua browser & konteks) ---------------- */
     function sha256Hex(ascii) {
@@ -2318,6 +2314,7 @@
     let lastCloudPullAt = 0;
     let outboxFlushTimer = null;
     let outboxFlushInFlight = false;
+    let outboxFlushPromise = null;
     let lastSyncState = 'idle'; // 'idle' | 'syncing' | 'saved' | 'queued' | 'error'
 
     function getSessionToken() {
@@ -2453,9 +2450,32 @@
     }
 
     function saveOutbox(arr) {
+      const list = Array.isArray(arr) ? arr : [];
       try {
-        localStorage.setItem(OUTBOX_KEY, JSON.stringify(arr || []));
+        const raw = JSON.stringify(list);
+        if (raw.length <= 3.5 * 1024 * 1024) {
+          localStorage.setItem(OUTBOX_KEY, raw);
+          return;
+        }
       } catch (e) {}
+      // Jika payload base64 melebihi kuota localStorage, simpan versi ringan ke storage (data penuh tetap aman di memori syncOutbox untuk langsung di-flush)
+      try {
+        const slim = list.map(op => {
+          if (!op || !op.payload) return op;
+          const p = op.payload;
+          if (p.student && typeof p.student.foto === 'string' && p.student.foto.startsWith('data:image/')) {
+            return { ...op, payload: { ...p, student: { ...p.student, foto: '' } } };
+          }
+          if (p.achievement && typeof p.achievement.photo === 'string' && p.achievement.photo.startsWith('data:image/')) {
+            return { ...op, payload: { ...p, achievement: { ...p.achievement, photo: '' } } };
+          }
+          if (p.settings && typeof p.settings.customLogo === 'string' && p.settings.customLogo.startsWith('data:image/')) {
+            return { ...op, payload: { ...p, settings: { ...p.settings, customLogo: '' } } };
+          }
+          return op;
+        });
+        localStorage.setItem(OUTBOX_KEY, JSON.stringify(slim));
+      } catch (e2) {}
     }
 
     let syncOutbox = loadOutbox();
@@ -2653,18 +2673,33 @@
       if (!getSessionToken()) return;
       try {
         // Jangan pernah simpan foto base64 raksasa ke localStorage (hanya simpan URL Drive HTTPS!)
-        const stripB64 = item => {
+        const stripFoto = item => {
           if (!item) return item;
           if (item.foto && String(item.foto).startsWith('data:image/')) {
             return { ...item, foto: '' };
           }
           return item;
         };
+        const stripAchPhoto = item => {
+          if (!item) return item;
+          if (item.photo && String(item.photo).startsWith('data:image/')) {
+            return { ...item, photo: '' };
+          }
+          return item;
+        };
+        const safeSettings = state.settings ? {
+          ...state.settings,
+          customLogo: (state.settings.customLogo && String(state.settings.customLogo).startsWith('data:image/'))
+            ? ''
+            : (state.settings.customLogo || '')
+        } : {};
         const safeCopy = {
           ...state,
           _isLocalCache: true,
-          students: (state.students || []).map(stripB64),
-          pendingRegistrations: (state.pendingRegistrations || []).map(stripB64)
+          settings: safeSettings,
+          students: (state.students || []).map(stripFoto),
+          pendingRegistrations: (state.pendingRegistrations || []).map(stripFoto),
+          achievements: (state.achievements || []).map(stripAchPhoto)
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(safeCopy));
       } catch (e) {}
@@ -2704,6 +2739,13 @@
         showToast('Silakan masuk terlebih dahulu.');
         return { ok: false, authExpired: true };
       }
+      if (type === 'import_state') {
+        if (outboxFlushTimer) { clearTimeout(outboxFlushTimer); outboxFlushTimer = null; }
+        syncOutbox = [];
+        saveOutbox(syncOutbox);
+      } else if (syncOutbox.length > 0) {
+        await flushOutbox(false);
+      }
       updateSyncIndicators('syncing');
       try {
         const op = { opId: makeOpId(), type, payload };
@@ -2712,7 +2754,7 @@
           token,
           actionPassword,
           ops: [op]
-        }, 60000);
+        }, 65000);
         if (res && res.authExpired) {
           handleSessionExpired();
           return { ok: false, authExpired: true };
@@ -2720,7 +2762,7 @@
         if (!res || res.ok !== true) {
           updateSyncIndicators(syncOutbox.length > 0 ? 'queued' : 'saved');
           showToast((res && res.error) ? res.error : 'Perubahan gagal disimpan di server.');
-          return { ok: false, error: res && res.error };
+          return { ok: false, authActionError: Boolean(res && res.authActionError), error: res && res.error };
         }
         if (res.state && Array.isArray(res.state.students) && syncOutbox.length === 0) {
           applyServerState(res.state);
@@ -2737,59 +2779,101 @@
       }
     }
 
+    function applyPhotoUpdatesLocally(photoUpdates) {
+      if (!photoUpdates || typeof photoUpdates !== 'object') return;
+      if (photoUpdates.students) {
+        Object.keys(photoUpdates.students).forEach(sid => {
+          const st = (state.students || []).find(s => s && s.id === sid);
+          if (st) Object.assign(st, photoUpdates.students[sid]);
+        });
+      }
+      if (photoUpdates.pendingRegistrations) {
+        Object.keys(photoUpdates.pendingRegistrations).forEach(rid => {
+          const reg = (state.pendingRegistrations || []).find(r => r && r.id === rid);
+          if (reg) Object.assign(reg, photoUpdates.pendingRegistrations[rid]);
+        });
+      }
+      if (photoUpdates.achievements) {
+        Object.keys(photoUpdates.achievements).forEach(aid => {
+          const ach = (state.achievements || []).find(a => a && a.id === aid);
+          if (ach) Object.assign(ach, photoUpdates.achievements[aid]);
+        });
+      }
+    }
+
     async function flushOutbox(manualTrigger = false) {
       const token = getSessionToken();
       if (!token || syncOutbox.length === 0) {
         updateSyncIndicators('saved');
         return { ok: true };
       }
-      if (outboxFlushInFlight) return { ok: false, busy: true };
+      if (outboxFlushPromise) {
+        await outboxFlushPromise;
+        if (syncOutbox.length === 0) return { ok: true };
+        return flushOutbox(manualTrigger);
+      }
+      if (outboxFlushTimer) {
+        clearTimeout(outboxFlushTimer);
+        outboxFlushTimer = null;
+      }
       outboxFlushInFlight = true;
       updateSyncIndicators('syncing');
-      const batch = syncOutbox.slice(0);
-      const sentIds = new Set(batch.map(o => o.opId));
-      try {
-        const res = await apiPost({
-          action: 'apply_ops',
-          token,
-          ops: batch
-        }, 65000);
-        if (res && res.authExpired) {
-          handleSessionExpired();
-          return { ok: false, authExpired: true };
-        }
-        if (!res || res.ok !== true) {
-          if (res && res.failedOpId) {
-            syncOutbox = syncOutbox.filter(o => o.opId !== res.failedOpId);
-            saveOutbox(syncOutbox);
-          }
-          updateSyncIndicators('error');
-          showToast((res && res.error) ? res.error : 'Gagal menyimpan ke server. Ketuk tombol status di atas untuk coba lagi.');
-          return { ok: false };
-        }
-        const ackSet = new Set(Array.isArray(res.appliedOpIds) ? res.appliedOpIds : Array.from(sentIds));
-        syncOutbox = syncOutbox.filter(o => !ackSet.has(o.opId));
-        saveOutbox(syncOutbox);
 
-        if (res.state && Array.isArray(res.state.students) && syncOutbox.length === 0) {
-          applyServerState(res.state);
-        } else {
-          saveLocalCacheSafe();
+      outboxFlushPromise = (async () => {
+        const batch = syncOutbox.slice(0);
+        const sentIds = new Set(batch.map(o => o.opId));
+        try {
+          const res = await apiPost({
+            action: 'apply_ops',
+            token,
+            ops: batch
+          }, 65000);
+          if (res && res.authExpired) {
+            handleSessionExpired();
+            return { ok: false, authExpired: true };
+          }
+          if (!res || res.ok !== true) {
+            if (res && res.failedOpId) {
+              syncOutbox = syncOutbox.filter(o => o.opId !== res.failedOpId);
+              saveOutbox(syncOutbox);
+              showToast((res && res.error) ? res.error : 'Satu perubahan ditolak server.');
+              if (syncOutbox.length > 0) {
+                return { ok: false, retryRemaining: true };
+              }
+            }
+            updateSyncIndicators('error');
+            showToast((res && res.error) ? res.error : 'Gagal menyimpan ke server. Ketuk tombol status di atas untuk coba lagi.');
+            return { ok: false };
+          }
+          const ackSet = new Set(Array.isArray(res.appliedOpIds) ? res.appliedOpIds : Array.from(sentIds));
+          syncOutbox = syncOutbox.filter(o => !ackSet.has(o.opId));
+          saveOutbox(syncOutbox);
+          if (res.photoUpdates) applyPhotoUpdatesLocally(res.photoUpdates);
+
+          if (res.state && Array.isArray(res.state.students) && syncOutbox.length === 0) {
+            applyServerState(res.state);
+          } else {
+            saveLocalCacheSafe();
+          }
+          lastCloudPullAt = Date.now();
+          updateSyncIndicators(syncOutbox.length > 0 ? 'syncing' : 'saved');
+          if (manualTrigger && syncOutbox.length === 0) showToast('Semua perubahan berhasil disimpan ke server!');
+          return { ok: true };
+        } catch (err) {
+          updateSyncIndicators(navigator.onLine === false ? 'queued' : 'error');
+          if (manualTrigger) showToast(friendlyNetError(err, 'Belum tersambung ke server. Perubahan tetap aman di HP ini.'));
+          return { ok: false };
+        } finally {
+          outboxFlushInFlight = false;
+          outboxFlushPromise = null;
         }
-        lastCloudPullAt = Date.now();
-        updateSyncIndicators(syncOutbox.length > 0 ? 'syncing' : 'saved');
-        if (manualTrigger) showToast('Semua perubahan berhasil disimpan ke server!');
-        return { ok: true };
-      } catch (err) {
-        updateSyncIndicators(navigator.onLine === false ? 'queued' : 'error');
-        if (manualTrigger) showToast(friendlyNetError(err, 'Belum tersambung ke server. Perubahan tetap aman di HP ini.'));
-        return { ok: false };
-      } finally {
-        outboxFlushInFlight = false;
-        if (syncOutbox.length > 0 && navigator.onLine !== false && !outboxFlushTimer && lastSyncState === 'syncing') {
-          outboxFlushTimer = setTimeout(() => { outboxFlushTimer = null; flushOutbox(); }, 2500);
-        }
+      })();
+
+      const result = await outboxFlushPromise;
+      if (syncOutbox.length > 0 && navigator.onLine !== false && (result.ok || result.retryRemaining)) {
+        return flushOutbox(manualTrigger);
       }
+      return result;
     }
 
     function applyServerState(data) {
@@ -2804,6 +2888,7 @@
         selectedRaporStudentId = state.students[0]?.id || '';
       }
       renderHeader();
+      if (typeof initSppMonthSelector === 'function') initSppMonthSelector();
       updatePendingRegBadges();
       renderCloudPayloadDiagnostics();
     }
@@ -3064,6 +3149,59 @@
       return ACADEMY_LOGO;
     }
 
+    async function resolveActiveLogoPngDataUrl() {
+      const custom = state && state.settings ? String(state.settings.customLogo || '').trim() : '';
+      const driveId = state && state.settings ? String(state.settings.customLogoDriveId || '').trim() : '';
+      if (custom) {
+        try {
+          const resolved = await resolveOriginalPhotoDataUrl(custom, driveId);
+          if (resolved) {
+            const png = await getAssetPngDataUrl(resolved);
+            if (png) return png;
+          }
+        } catch (e) {}
+      }
+      return (await getAssetPngDataUrl(ACADEMY_LOGO_HD)) || (await getAssetPngDataUrl(ACADEMY_LOGO));
+    }
+
+    function prepareRaporPhotoJpegDataUrl(rawDataUrl, targetW = 332, targetH = 404) {
+      if (!rawDataUrl || !String(rawDataUrl).startsWith('data:image/')) return Promise.resolve('');
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const iw = img.naturalWidth || img.width;
+            const ih = img.naturalHeight || img.height;
+            if (!iw || !ih) { resolve(''); return; }
+            const targetRatio = targetW / targetH;
+            const srcRatio = iw / ih;
+            let sx = 0, sy = 0, sw = iw, sh = ih;
+            if (srcRatio > targetRatio) {
+              sw = ih * targetRatio;
+              sx = (iw - sw) / 2;
+            } else {
+              sh = iw / targetRatio;
+              sy = Math.max(0, (ih - sh) * 0.2); // sedikit ke atas agar wajah portrait tetap utuh
+            }
+            const c = document.createElement('canvas');
+            c.width = targetW;
+            c.height = targetH;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+            resolve(c.toDataURL('image/jpeg', 0.92));
+          } catch (e) {
+            resolve('');
+          }
+        };
+        img.onerror = () => resolve('');
+        img.src = rawDataUrl;
+      });
+    }
+
     function renderHeader() {
       document.getElementById('headerAcademyName').textContent = state.settings.academyName;
       document.getElementById('headerSemesterLabel').textContent =
@@ -3106,6 +3244,10 @@
       });
       const settingsBtn = document.getElementById('btnSettings');
       if (settingsBtn) settingsBtn.classList.toggle('hidden', !adminOnly);
+      const resetFinBtn = document.getElementById('btnResetFinance');
+      if (resetFinBtn) resetFinBtn.classList.toggle('hidden', !adminOnly);
+      const undoPiagamBtn = document.getElementById('btnUndoLulusFromPiagam');
+      if (undoPiagamBtn) undoPiagamBtn.classList.toggle('hidden', !allowed);
       // Hide 'Lihat Rapor' shortcut in Performa view for Pelatih
       const btnGoRapor = document.getElementById('btnGoToRapor');
       if (btnGoRapor) btnGoRapor.classList.toggle('hidden', !allowed);
@@ -3123,7 +3265,7 @@
       const siswaDesc = document.getElementById('berandaSiswaDesc');
       if (siswaDesc) {
         siswaDesc.textContent = allowed
-          ? 'Tambah/edit pemain (KU-4 s/d KU-21), cetak Kartu Member, & kelulusan.'
+          ? 'Tambah/edit pemain (KU-6 s/d KU-20), cetak Kartu Member, & kelulusan.'
           : 'Lihat daftar siswa aktif (mode lihat pelatih untuk absensi & penilaian).';
       }
     }
@@ -3399,13 +3541,14 @@
 
     /* ---------------- TAB 2: INPUT PERFORMA PELATIH ---------------- */
     function populateStudentSelect(selectEl, selectedId) {
-      selectEl.innerHTML = state.students.map(st =>
-        `<option value="${escapeHtmlSafe(st.id)}">${escapeHtmlSafe(st.nama)} (${escapeHtmlSafe(getStudentKu(st))} • #${escapeHtmlSafe(st.no)})</option>`
+      const sorted = [...state.students].sort((a, b) => Number(Boolean(a && a.lulus)) - Number(Boolean(b && b.lulus)));
+      selectEl.innerHTML = sorted.map(st =>
+        `<option value="${escapeHtmlSafe(st.id)}">${escapeHtmlSafe(st.nama)}${st.lulus ? ' [Alumni]' : ''} (${escapeHtmlSafe(getStudentKu(st))} • #${escapeHtmlSafe(st.no)})</option>`
       ).join('');
-      if (state.students.some(s => s.id === selectedId)) {
+      if (sorted.some(s => s.id === selectedId)) {
         selectEl.value = selectedId;
-      } else if (state.students.length > 0) {
-        selectEl.value = state.students[0].id;
+      } else if (sorted.length > 0) {
+        selectEl.value = sorted[0].id;
       }
     }
 
@@ -3566,7 +3709,7 @@
       updatePerfPreview(st, perf);
     }
 
-    function updatePerfPreview(st, perf) {
+    function updatePerfPreview(st, perf, rebuildChart = true) {
       const avg = getPerfAverage(perf);
       const pred = getPredikat(avg);
       const att = getStudentAttendanceSummary(st.id);
@@ -3591,9 +3734,17 @@
         </div>
       `;
 
+      if (!rebuildChart) return;
       const renderPerfChart = () => {
         const canvas = document.getElementById('perfRadarChart');
         if (!canvas || !window.Chart) return;
+        const nextData = [perf.teknik, perf.fisik, perf.taktik, perf.mental];
+        if (perfRadarChartInstance && perfRadarChartInstance.canvas === canvas) {
+          perfRadarChartInstance.data.datasets[0].label = st.nama;
+          perfRadarChartInstance.data.datasets[0].data = nextData;
+          perfRadarChartInstance.update('none');
+          return;
+        }
         const ctx = canvas.getContext('2d');
         if (perfRadarChartInstance) perfRadarChartInstance.destroy();
         perfRadarChartInstance = new Chart(ctx, {
@@ -3602,7 +3753,7 @@
             labels: ['Teknik', 'Fisik', 'Taktik', 'Mental'],
             datasets: [{
               label: st.nama,
-              data: [perf.teknik, perf.fisik, perf.taktik, perf.mental],
+              data: nextData,
               backgroundColor: 'rgba(5, 150, 105, 0.2)',
               borderColor: '#059669',
               borderWidth: 2,
@@ -3623,8 +3774,18 @@
       else ensureLib('chart').then(ok => { if (ok) renderPerfChart(); });
     }
 
-    function saveCurrentPerformance() {
+    function getChronologicalLatestPerf(studentId, fallbackPerf) {
+      const byStudent = (state.performanceMonthly && state.performanceMonthly[studentId]) || {};
+      const monthKeys = Object.keys(byStudent).filter(k => /^\d{4}-\d{2}$/.test(k) && byStudent[k]).sort();
+      if (monthKeys.length > 0) {
+        return byStudent[monthKeys[monthKeys.length - 1]];
+      }
+      return fallbackPerf;
+    }
+
+    function saveCurrentPerformance(options = {}) {
       if (!selectedPerfStudentId) return;
+      const updateChart = options.updateChart !== false;
       const curUser = getCurrentUser();
       const coachField = document.getElementById('perfCoachInput').value.trim();
       const perf = {
@@ -3642,7 +3803,8 @@
       if (!state.performanceMonthly) state.performanceMonthly = {};
       if (!state.performanceMonthly[selectedPerfStudentId]) state.performanceMonthly[selectedPerfStudentId] = {};
       state.performanceMonthly[selectedPerfStudentId][selectedPerfMonth] = perf;
-      state.performance[selectedPerfStudentId] = perf;
+      const latestScores = getChronologicalLatestPerf(selectedPerfStudentId, perf);
+      state.performance[selectedPerfStudentId] = latestScores;
       document.getElementById('valTeknik').textContent = perf.teknik;
       document.getElementById('valFisik').textContent = perf.fisik;
       document.getElementById('valTaktik').textContent = perf.taktik;
@@ -3651,11 +3813,11 @@
         studentId: selectedPerfStudentId,
         monthKey: selectedPerfMonth,
         scores: perf,
-        latestScores: perf
+        latestScores
       });
 
       const st = state.students.find(s => s.id === selectedPerfStudentId);
-      if (st) updatePerfPreview(st, perf);
+      if (st) updatePerfPreview(st, perf, updateChart);
     }
 
     /* ---------------- TAB 3: RAPOR SISWA ---------------- */
@@ -3729,16 +3891,20 @@
       else if (att.pct < 75) attBadge = { text: 'Cukup', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
       else if (att.pct < 90) attBadge = { text: 'Baik', cls: 'bg-blue-100 text-blue-800 border-blue-200' };
 
+      const activeRaporLogo = safePhotoUrl(getActiveLogoSrc()) || ACADEMY_LOGO;
+      const safeAcademyName = escapeHtmlSafe(state.settings.academyName || 'Badung United Football Academy');
+      const safeStudentName = escapeHtmlSafe(st.nama || '');
+
       const makePageHeader = (title, pageNum) => `
         <div class="relative pb-2.5 border-b-2" style="border-color:#d4a947;">
           <div class="h-1.5 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-3" style="background: linear-gradient(90deg, #043927 0%, #07543b 65%, #d4a947 100%);"></div>
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
-              <img src="${ACADEMY_LOGO}" alt="Logo" class="w-11 h-11 object-contain shrink-0" />
+              <img src="${activeRaporLogo}" alt="Logo" class="w-11 h-11 object-contain shrink-0" />
               <div class="min-w-0">
-                <div class="text-[9.5px] font-extrabold tracking-[0.12em] uppercase" style="color:#a47720;">${state.settings.academyName}</div>
-                <h3 class="text-sm sm:text-base font-black text-emerald-950 leading-tight truncate">${title}</h3>
-                <div class="text-[10px] text-slate-600 font-semibold truncate">${st.nama} • ${kuLabel} • #${numLabel} | ${semLabel}</div>
+                <div class="text-[9.5px] font-extrabold tracking-[0.12em] uppercase" style="color:#a47720;">${safeAcademyName}</div>
+                <h3 class="text-sm sm:text-base font-black text-emerald-950 leading-tight truncate">${escapeHtmlSafe(title)}</h3>
+                <div class="text-[10px] text-slate-600 font-semibold truncate">${safeStudentName} • ${escapeHtmlSafe(kuLabel)} • #${escapeHtmlSafe(numLabel)} | ${escapeHtmlSafe(semLabel)}</div>
               </div>
             </div>
             <div class="shrink-0 px-2.5 py-1 rounded-full text-[9.5px] font-black tracking-wide text-emerald-950 shadow-sm"
@@ -3751,7 +3917,7 @@
 
       const makePageFooter = (pageNum) => `
         <div class="border-t pt-2 flex items-center justify-between text-[10px] text-slate-500 mt-4" style="border-color:#e5c570;">
-          <span>${state.settings.academyName} © ${yearLabel} • Yayasan Cahaya Bali Internusa Mandiri</span>
+          <span>${safeAcademyName} © ${yearLabel} • Yayasan Cahaya Bali Internusa Mandiri</span>
           <span class="font-bold text-emerald-900">Halaman ${pageNum} dari 6</span>
         </div>
       `;
@@ -3763,7 +3929,7 @@
           return `
             <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
               <div class="px-4 py-2 flex items-center justify-between text-white" style="background: linear-gradient(90deg, #043927 0%, #07543b 100%); border-bottom: 2px solid #d4a947;">
-                <span class="font-black text-xs sm:text-sm tracking-wide">${mTitle}</span>
+                <span class="font-black text-xs sm:text-sm tracking-wide">${escapeHtmlSafe(mTitle)}</span>
                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-amber-200 border border-amber-300/40">BELUM DINILAI</span>
               </div>
               <div class="p-6 text-center text-xs text-slate-500 bg-slate-50/60 border-t border-dashed border-slate-200">
@@ -3789,10 +3955,10 @@
         return `
           <div class="rounded-2xl border overflow-hidden bg-white shadow-sm" style="border-color:#d8e2dc;">
             <div class="px-4 py-2 flex items-center justify-between gap-2 text-white" style="background: linear-gradient(90deg, #043927 0%, #07543b 70%, #0b6e4d 100%); border-bottom: 2.5px solid #d4a947;">
-              <span class="font-black text-xs sm:text-sm tracking-wide truncate">${mTitle}</span>
+              <span class="font-black text-xs sm:text-sm tracking-wide truncate">${escapeHtmlSafe(mTitle)}</span>
               <span class="shrink-0 px-3 py-0.5 rounded-full text-[10.5px] font-black text-emerald-950 shadow-sm"
                     style="background: linear-gradient(135deg, #fbe8a8 0%, #d4a947 65%, #b88829 100%); border: 1px solid #fff2c4;">
-                ${mAvg} • ${mPred.label.toUpperCase()}
+                ${mAvg} • ${escapeHtmlSafe(mPred.label.toUpperCase())}
               </span>
             </div>
             <div class="p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
@@ -3803,7 +3969,7 @@
                   <div class="space-y-1">
                     <div class="flex items-center justify-between text-[11px]">
                       <span class="font-extrabold text-slate-800">${lbl}</span>
-                      <span class="font-extrabold text-emerald-900">${val} <span class="font-semibold text-slate-400">/ 100</span></span>
+                      <span class="font-extrabold text-emerald-900">${Number(val || 0)} <span class="font-semibold text-slate-400">/ 100</span></span>
                     </div>
                     <div class="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
                       <div class="h-2.5 rounded-full" style="width:${Math.max(0, Math.min(100, Number(val || 0)))}%; background: linear-gradient(90deg, #054a34 0%, #0e7a56 50%, #d4a947 100%);"></div>
@@ -3812,7 +3978,7 @@
                 `).join('')}
                 <div class="pt-1">
                   <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    Predikat Bulan Ini: ${mPred.label}
+                    Predikat Bulan Ini: ${escapeHtmlSafe(mPred.label)}
                   </span>
                 </div>
               </div>
@@ -3822,10 +3988,10 @@
                 ${buildMiniRadarSvg(d, 126)}
                 <div class="rounded-xl p-2.5 border text-[10.5px] leading-relaxed" style="background:#fbf7ea; border-color:#e5d29d;">
                   <div class="font-black uppercase tracking-wider text-[9px] mb-0.5" style="color:#8b6416;">Catatan Pelatih</div>
-                  <p class="text-slate-700 italic line-clamp-3">"${feedbackText}"</p>
+                  <p class="text-slate-700 italic line-clamp-3">"${escapeHtmlSafe(feedbackText)}"</p>
                   <div class="mt-1.5 flex items-center justify-between text-[9.5px] font-bold text-emerald-950">
-                    <span>${mCoach}</span>
-                    <span class="text-slate-400 font-normal">${d.updatedAt || ''}</span>
+                    <span>${escapeHtmlSafe(mCoach)}</span>
+                    <span class="text-slate-400 font-normal">${escapeHtmlSafe(d.updatedAt || '')}</span>
                   </div>
                 </div>
               </div>
@@ -3850,14 +4016,14 @@
       // Semester summary table HTML for Page 6
       const recapTableHtml = (() => {
         if (semEntriesWithData.length === 0) {
-          return `<div class="border border-dashed border-slate-300 rounded-xl p-3 text-center text-xs text-slate-500 bg-slate-50">Belum ada nilai bulanan yang disubmit pada <strong>${semLabel}</strong>.</div>`;
+          return `<div class="border border-dashed border-slate-300 rounded-xl p-3 text-center text-xs text-slate-500 bg-slate-50">Belum ada nilai bulanan yang disubmit pada <strong>${escapeHtmlSafe(semLabel)}</strong>.</div>`;
         }
         const sum = { teknik: 0, fisik: 0, taktik: 0, mental: 0, avg: 0 };
         const rowsHtml = allMonths.map((item, idx) => {
           const d = item.data;
           if (!d) {
             return `<tr class="border-t border-slate-200 text-slate-400">
-              <td class="px-2.5 py-1.5 font-medium">Bln ${idx + 1} • ${getMonthLabel(item.ym)}</td>
+              <td class="px-2.5 py-1.5 font-medium">Bln ${idx + 1} • ${escapeHtmlSafe(getMonthLabel(item.ym))}</td>
               <td class="px-2 py-1.5 text-center">—</td>
               <td class="px-2 py-1.5 text-center">—</td>
               <td class="px-2 py-1.5 text-center">—</td>
@@ -3873,20 +4039,20 @@
           sum.mental += Number(d.mental || 0);
           sum.avg += Number(a || 0);
           return `<tr class="border-t border-slate-200">
-            <td class="px-2.5 py-1.5 font-semibold text-slate-800">${getMonthLabel(item.ym)}</td>
-            <td class="px-2 py-1.5 text-center">${d.teknik}</td>
-            <td class="px-2 py-1.5 text-center">${d.fisik}</td>
-            <td class="px-2 py-1.5 text-center">${d.taktik}</td>
-            <td class="px-2 py-1.5 text-center">${d.mental}</td>
+            <td class="px-2.5 py-1.5 font-semibold text-slate-800">${escapeHtmlSafe(getMonthLabel(item.ym))}</td>
+            <td class="px-2 py-1.5 text-center">${Number(d.teknik || 0)}</td>
+            <td class="px-2 py-1.5 text-center">${Number(d.fisik || 0)}</td>
+            <td class="px-2 py-1.5 text-center">${Number(d.taktik || 0)}</td>
+            <td class="px-2 py-1.5 text-center">${Number(d.mental || 0)}</td>
             <td class="px-2 py-1.5 text-center font-extrabold text-emerald-800">${a}</td>
-            <td class="px-2.5 py-1.5 text-[10px] text-slate-600">${d.updatedBy || d.coach || '-'}</td>
+            <td class="px-2.5 py-1.5 text-[10px] text-slate-600">${escapeHtmlSafe(d.updatedBy || d.coach || '-')}</td>
           </tr>`;
         }).join('');
         const n = semEntriesWithData.length;
         return `
           <div class="border rounded-xl overflow-hidden bg-white shadow-sm" style="border-color:#d4a947;">
             <div class="text-white px-3 py-1.5 text-xs font-bold flex justify-between items-center" style="background: linear-gradient(90deg, #043927 0%, #07543b 100%);">
-              <span>TABEL EVALUASI 6 BULAN (${semLabel})</span>
+              <span>TABEL EVALUASI 6 BULAN (${escapeHtmlSafe(semLabel)})</span>
               <span class="text-amber-200">${n} dari 6 Bulan Dinilai</span>
             </div>
             <div class="overflow-x-auto">
@@ -3911,7 +4077,7 @@
                     <td class="px-2 py-2 text-center">${Math.round(sum.taktik / n)}</td>
                     <td class="px-2 py-2 text-center">${Math.round(sum.mental / n)}</td>
                     <td class="px-2 py-2 text-center text-sm">${Math.round(sum.avg / n)}</td>
-                    <td class="px-2.5 py-2 text-[10px]">${pred.label}</td>
+                    <td class="px-2.5 py-2 text-[10px]">${escapeHtmlSafe(pred.label)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -3946,19 +4112,19 @@
           <div class="relative z-10 w-full space-y-3 pt-4">
             <div class="inline-block px-5 py-1.5 rounded-full text-xs font-black tracking-[0.14em] uppercase text-emerald-950 shadow-md"
                  style="background: linear-gradient(135deg, #fbe8a8 0%, #d4a947 55%, #b88829 100%); border: 1.5px solid #fff3c4;">
-              ${semLabel}
+              ${escapeHtmlSafe(semLabel)}
             </div>
             <h2 class="text-3xl sm:text-5xl font-black tracking-wide text-white drop-shadow-md pt-2">
               RAPOR SISWA
             </h2>
             <div class="text-xs sm:text-sm font-bold tracking-[0.2em] uppercase" style="color:#f0d27d;">
-              BADUNG UNITED FOOTBALL ACADEMY
+              ${safeAcademyName.toUpperCase()}
             </div>
             <div class="w-40 h-[2px] mx-auto mt-2 rounded-full" style="background: linear-gradient(90deg, rgba(245,220,139,0) 0%, #f5dc8b 50%, rgba(245,220,139,0) 100%);"></div>
           </div>
 
           <div class="relative z-10 my-6 flex flex-col items-center justify-center space-y-7 w-full">
-            <img src="${ACADEMY_LOGO}" alt="Logo Badung United FC" class="w-48 h-48 sm:w-60 sm:h-60 object-contain drop-shadow-2xl" />
+            <img src="${activeRaporLogo}" alt="Logo ${safeAcademyName}" class="w-48 h-48 sm:w-60 sm:h-60 object-contain drop-shadow-2xl" />
 
             <!-- Beveled dark emerald & metallic gold student nameplate -->
             <div class="w-full max-w-md rounded-2xl p-[3px] shadow-2xl" style="background: linear-gradient(135deg, #fce7a2 0%, #c99a39 45%, #f2d479 75%, #8f651a 100%);">
@@ -4004,7 +4170,7 @@
                     <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-black text-amber-200 bg-emerald-950">#${escapeHtmlSafe(numLabel)}</span>
                   </div>
                   <div class="text-[11px] text-slate-600 leading-snug">
-                    Tanggal Lahir: <strong class="text-slate-800">${st.tglLahir ? formatDobId(st.tglLahir) : '-'}</strong><br/>
+                    Tanggal Lahir: <strong class="text-slate-800">${st.tglLahir ? escapeHtmlSafe(formatDobId(st.tglLahir)) : '-'}</strong><br/>
                     Pelatih Kepala: <strong class="text-slate-800">${escapeHtmlSafe(coachName)}</strong>
                   </div>
                 </div>
@@ -4014,7 +4180,7 @@
               <div class="shrink-0 w-full sm:w-auto rounded-2xl px-4 py-3 text-center border-2 shadow-sm" style="background:#ffffff; border-color:#d4a947;">
                 <div class="text-[9.5px] font-extrabold tracking-widest uppercase" style="color:#8b6416;">NILAI AKHIR</div>
                 <div class="text-2xl sm:text-3xl font-black text-emerald-950 leading-none mt-1">${avg} <span class="text-xs font-bold text-slate-400">/ 100</span></div>
-                <div class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black text-emerald-950" style="background:#fbf3d5; border:1px solid #d4a947;">${pred.label.toUpperCase()}</div>
+                <div class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black text-emerald-950" style="background:#fbf3d5; border:1px solid #d4a947;">${escapeHtmlSafe(pred.label.toUpperCase())}</div>
               </div>
             </div>
 
@@ -4054,7 +4220,7 @@
                 <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
                   <div class="h-3 rounded-full" style="width:${att.pct}%; background: linear-gradient(90deg, #043927 0%, #0e7a56 55%, #d4a947 100%);"></div>
                 </div>
-                <div class="text-[10.5px] text-slate-600">Target minimal kehadiran: <strong>&gt; 90%</strong> • Program ${TOTAL_WEEKS * SESSIONS_PER_WEEK} sesi/semester (${state.settings.sessionDays.join(', ')}).</div>
+                <div class="text-[10.5px] text-slate-600">Target minimal kehadiran: <strong>&gt; 90%</strong> • Program ${TOTAL_WEEKS * SESSIONS_PER_WEEK} sesi/semester (${escapeHtmlSafe((state.settings.sessionDays || []).join(', '))}).</div>
               </div>
             </div>
 
@@ -4076,10 +4242,10 @@
                         <div class="text-[11px] font-black text-emerald-950">${t}</div>
                         <div class="text-[9.5px] text-slate-500">${desc}</div>
                       </div>
-                      <div class="text-sm font-black text-emerald-900">${val}</div>
+                      <div class="text-sm font-black text-emerald-900">${Number(val || 0)}</div>
                     </div>
                     <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-                      <div class="h-2 rounded-full" style="width:${val}%; background: linear-gradient(90deg, #054a34 0%, #d4a947 100%);"></div>
+                      <div class="h-2 rounded-full" style="width:${Math.max(0, Math.min(100, Number(val || 0)))}%; background: linear-gradient(90deg, #054a34 0%, #d4a947 100%);"></div>
                     </div>
                   </div>
                 `).join('')}
@@ -4111,7 +4277,7 @@
               <div class="sm:col-span-7 space-y-2.5">
                 <div class="rounded-xl p-3 border" style="background:#f0fdf4; border-color:#86efac;">
                   <div class="text-[10px] font-black uppercase tracking-wide text-emerald-900 mb-0.5">Kelebihan Utama</div>
-                  <p class="text-xs text-slate-700 leading-relaxed">${perf.strength || 'Belum ada catatan kelebihan.'}</p>
+                  <p class="text-xs text-slate-700 leading-relaxed">${escapeHtmlSafe(perf.strength || 'Belum ada catatan kelebihan.')}</p>
                 </div>
                 <div class="rounded-xl p-3 border" style="background:#fffbeb; border-color:#fde68a;">
                   <div class="text-[10px] font-black uppercase tracking-wide text-amber-900 mb-0.5">Fokus Peningkatan</div>
@@ -4165,6 +4331,7 @@
             }]
           },
           options: {
+            animation: false,
             responsive: true,
             maintainAspectRatio: false,
             scales: {
@@ -4180,7 +4347,8 @@
 
     /* ---------------- TAB 4: REKAP SEMESTER ---------------- */
     function renderRekapView() {
-      const totalStudents = state.students.length;
+      const activeStudents = state.students.filter(s => s && !s.lulus);
+      const totalStudents = activeStudents.length;
       let sumPct = 0;
       let sumPerf = 0;
       const recordedSessionsSet = new Set();
@@ -4188,7 +4356,7 @@
         if (Object.values(state.attendance[k] || {}).some(v => v)) recordedSessionsSet.add(k);
       });
 
-      state.students.forEach(st => {
+      activeStudents.forEach(st => {
         sumPct += getStudentAttendanceSummary(st.id).pct;
         sumPerf += getPerfAverage(getStudentPerf(st.id));
       });
@@ -4217,14 +4385,15 @@
 
       const q = document.getElementById('rekapSearchInput').value.trim().toLowerCase();
       const ku = document.getElementById('rekapFilterKu').value;
-      const rows = state.students.filter(st =>
+      const rows = activeStudents.filter(st =>
         (ku === 'ALL' || getStudentKu(st) === ku) &&
         st.nama.toLowerCase().includes(q)
       );
+      const allowRapor = canViewFinance();
 
       const tbody = document.getElementById('rekapTableBody');
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">Tidak ada siswa yang cocok.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">Tidak ada siswa aktif yang cocok.</td></tr>`;
         return;
       }
 
@@ -4246,7 +4415,7 @@
               <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold ${pred.color}">${avg}</span>
             </td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap">
-              <button data-open-rapor="${escapeHtmlSafe(st.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition">Rapor</button>
+              ${allowRapor ? `<button data-open-rapor="${escapeHtmlSafe(st.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition">Rapor</button>` : ''}
               <button data-open-perf="${escapeHtmlSafe(st.id)}" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Nilai</button>
             </td>
           </tr>
@@ -4272,14 +4441,27 @@
 
     function initSppMonthSelector() {
       const sel = document.getElementById('sppMonthSelect');
-      const curYear = getLocalYear();
+      if (!sel) return;
+      const curYear = Math.max(2026, getLocalYear());
+      const yearsSet = new Set();
+      for (let y = 2026; y <= curYear; y++) yearsSet.add(y);
+      Object.keys(state.sppPayments || {}).forEach(ym => {
+        const yNum = Number(String(ym || '').slice(0, 4));
+        if (yNum >= 2024 && yNum <= curYear + 1) yearsSet.add(yNum);
+      });
+      const years = Array.from(yearsSet).sort((a, b) => b - a);
       sel.innerHTML = '';
-      for (let m = 1; m <= 12; m++) {
-        const ym = `${curYear}-${String(m).padStart(2, '0')}`;
-        const opt = document.createElement('option');
-        opt.value = ym;
-        opt.textContent = getMonthLabel(ym);
-        sel.appendChild(opt);
+      years.forEach(y => {
+        for (let m = 1; m <= 12; m++) {
+          const ym = `${y}-${String(m).padStart(2, '0')}`;
+          const opt = document.createElement('option');
+          opt.value = ym;
+          opt.textContent = getMonthLabel(ym);
+          sel.appendChild(opt);
+        }
+      });
+      if (!Array.from(sel.options).some(o => o.value === selectedSppMonth)) {
+        selectedSppMonth = getLocalYmd().slice(0, 7);
       }
       sel.value = selectedSppMonth;
     }
@@ -4301,10 +4483,13 @@
     function getUnpaidSppMonths(st, upToYm) {
       if (!st || getStudentSpp(st) === 0) return [];
       const nom = getStudentSpp(st);
+      const minYm = (st.sppStartMonth && /^\d{4}-\d{2}$/.test(String(st.sppStartMonth)))
+        ? String(st.sppStartMonth)
+        : '2026-01';
       const tracked = new Set(Object.keys(state.sppPayments || {}));
       tracked.add(upToYm);
       const candidates = Array.from(tracked)
-        .filter(ym => ym <= upToYm && ym >= '2026-01')
+        .filter(ym => ym <= upToYm && ym >= minYm)
         .sort();
       const unpaid = [];
       candidates.forEach(ym => {
@@ -4976,6 +5161,10 @@
     }
 
     function undoLulus(sid) {
+      if (!canViewFinance()) {
+        showToast('Hanya Admin / Kepala Sekolah yang dapat mengubah status kelulusan.');
+        return;
+      }
       const st = state.students.find(s => s.id === sid);
       if (!st) return;
       st.lulus = false;
@@ -4991,6 +5180,7 @@
     function renderAlumniView() {
       const listEl = document.getElementById('alumniList');
       const alumni = state.students.filter(st => st.lulus);
+      const allowManage = canViewFinance();
       document.getElementById('alumniCountBadge').textContent = `${alumni.length} Alumni`;
 
       if (alumni.length === 0) {
@@ -5030,11 +5220,13 @@
             ${perf.note ? `<p class="text-xs text-slate-600 bg-white border border-slate-200 rounded-xl p-2.5 italic">"${escapeHtmlSafe(perf.note)}"</p>` : ''}
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button type="button" data-undo-alumni="${escapeHtmlSafe(st.id)}" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold flex items-center gap-1 transition">
-                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Batalkan Lulus
-              </button>
+              ${allowManage ? `
+                <button type="button" data-undo-alumni="${escapeHtmlSafe(st.id)}" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold flex items-center gap-1 transition">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Batalkan Lulus
+                </button>
+              ` : '<span></span>'}
               <div class="flex items-center gap-2">
-                <button type="button" data-alumni-rapor="${escapeHtmlSafe(st.id)}" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">Rapor</button>
+                ${allowManage ? `<button type="button" data-alumni-rapor="${escapeHtmlSafe(st.id)}" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">Rapor</button>` : ''}
                 <button type="button" data-alumni-piagam="${escapeHtmlSafe(st.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 transition">
                   <i data-lucide="award" class="w-3.5 h-3.5"></i> Piagam
                 </button>
@@ -5365,6 +5557,7 @@
         hpOrtu: reg.hpOrtu || '',
         hpSiswa: reg.hpSiswa || '',
         sppCustom: '',
+        sppStartMonth: getLocalYmd().slice(0, 7),
         foto: reg.foto || '',
         fotoMeta: reg.fotoMeta || null,
         fotoDriveId: reg.fotoDriveId || '',
@@ -6146,7 +6339,13 @@
       const typeFilter = document.getElementById('trnFilterType')?.value || 'ALL';
       const kuFilter = document.getElementById('trnFilterKu')?.value || 'ALL';
 
-      const sorted = [...state.tournaments].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      const todayStr = getLocalYmd();
+      const sorted = [...state.tournaments].sort((a, b) => {
+        const aPast = a && a.date && a.date < todayStr ? 1 : 0;
+        const bPast = b && b.date && b.date < todayStr ? 1 : 0;
+        if (aPast !== bPast) return aPast - bPast;
+        return String((a && a.date) || '').localeCompare(String((b && b.date) || ''));
+      });
       const filtered = sorted.filter(t => {
         if (!t) return false;
         if (typeFilter !== 'ALL' && t.type !== typeFilter) return false;
@@ -6173,7 +6372,6 @@
         return;
       }
 
-      const todayStr = getLocalYmd();
       const canManageAch = canViewFinance();
       listEl.innerHTML = filtered.map(trn => {
         const isSparing = trn.type === 'Sparing';
@@ -6604,8 +6802,16 @@
 
       const canEdit = canViewFinance();
       if (coachNotice) coachNotice.classList.toggle('hidden', canEdit);
-      if (sourceSel && !canEdit && sourceSel.value === 'PENDING') {
-        sourceSel.value = 'ACTIVE';
+      if (sourceSel) {
+        Array.from(sourceSel.options).forEach(opt => {
+          if (opt.value === 'PENDING' || opt.value === 'ALL') {
+            opt.hidden = !canEdit;
+            opt.disabled = !canEdit;
+          }
+        });
+        if (!canEdit && sourceSel.value !== 'ACTIVE') {
+          sourceSel.value = 'ACTIVE';
+        }
       }
 
       const data = getFilteredJerseyData();
@@ -6660,18 +6866,20 @@
 
       listEl.innerHTML = data.tableRows.map(item => {
         const isPending = item.kind === 'reg';
+        const sizeLabelText = escapeHtmlSafe(item.ukuranBaju || 'Belum Isi');
         const sizeControl = canEdit
-          ? `<select data-inline-jersey-size="${escapeHtmlSafe(item.kind)}:${escapeHtmlSafe(item.id)}" class="text-xs font-bold border ${item.ukuranBaju ? 'border-emerald-300 bg-emerald-50 text-emerald-950' : 'border-amber-300 bg-amber-50 text-amber-900'} rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          ? `<select data-inline-jersey-size="${escapeHtmlSafe(item.kind)}:${escapeHtmlSafe(item.id)}" class="no-print text-xs font-bold border ${item.ukuranBaju ? 'border-emerald-300 bg-emerald-50 text-emerald-950' : 'border-amber-300 bg-amber-50 text-amber-900'} rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                <option value="">Belum Isi</option>
                ${JERSEY_SIZE_OPTIONS.map(sz => `<option value="${sz}" ${item.ukuranBaju === sz ? 'selected' : ''}>${sz}</option>`).join('')}
-             </select>`
-          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${item.ukuranBaju ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">${escapeHtmlSafe(item.ukuranBaju || 'Belum Isi')}</span>`;
+             </select><span class="print-only-inline font-bold text-xs">${sizeLabelText}</span>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${item.ukuranBaju ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">${sizeLabelText}</span>`;
 
+        const statusLabelText = isPending ? 'Menunggu ACC' : (item.jerseyDone ? 'Sudah Diterima' : 'Perlu Cetak');
         let statusControl = '';
         if (isPending) {
           statusControl = `<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">Menunggu ACC</span>`;
         } else if (canEdit) {
-          statusControl = `<button type="button" data-toggle-jersey-done="${escapeHtmlSafe(item.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${item.jerseyDone ? 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50 hover:border-emerald-400'}">${item.jerseyDone ? '✓ Sudah Diterima' : 'Perlu Cetak'}</button>`;
+          statusControl = `<button type="button" data-toggle-jersey-done="${escapeHtmlSafe(item.id)}" class="no-print px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${item.jerseyDone ? 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50 hover:border-emerald-400'}">${item.jerseyDone ? '✓ Sudah Diterima' : 'Perlu Cetak'}</button><span class="print-only-inline text-xs font-semibold">${statusLabelText}</span>`;
         } else {
           statusControl = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${item.jerseyDone ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${item.jerseyDone ? '✓ Sudah Diterima' : 'Perlu Cetak'}</span>`;
         }
@@ -6736,9 +6944,14 @@
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     }
 
+    function sanitizeCsvCell(v) {
+      let s = String(v == null ? '' : v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
     function exportJerseyCsv() {
       const data = getFilteredJerseyData();
-      const esc = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
       const rows = [
         ['No', 'Nama', 'Member ID / Kode', 'Sumber', 'KU', 'No Punggung', 'Posisi', 'Ukuran Baju', 'Status Jersey']
       ];
@@ -6761,13 +6974,15 @@
       rows.push(['Belum Isi', data.missingCount]);
       rows.push(['TOTAL SIAP CETAK', data.filledCount]);
 
-      const csv = '\uFEFF' + rows.map(r => r.map(esc).join(',')).join('\n');
+      const csv = '\uFEFF' + rows.map(r => r.map(sanitizeCsvCell).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `rekap_jersey_badung_united_${getLocalYmd()}.csv`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('File CSV rekap jersey diunduh!');
     }
@@ -6835,10 +7050,12 @@
       activePiagamStudentId = st.id;
       const area = document.getElementById('piagamPrintableArea');
       const tglLulusText = formatDobId(st.tglLulus || getLocalYmd());
+      const activePiagamLogo = safePhotoUrl(getActiveLogoSrc()) || ACADEMY_LOGO;
+      const safeAcademy = escapeHtmlSafe(state.settings.academyName || 'Badung United Football Academy');
       area.innerHTML = `
         <div class="flex flex-col items-center space-y-2">
-          <img src="${ACADEMY_LOGO}" alt="Logo Badung United" class="w-20 h-20 object-contain" />
-          <div class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Badung United Football Academy</div>
+          <img src="${activePiagamLogo}" alt="Logo ${safeAcademy}" class="w-20 h-20 object-contain" />
+          <div class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">${safeAcademy}</div>
           <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-wide">PIAGAM KELULUSAN</h2>
           <div class="w-28 h-1 bg-amber-500 rounded-full"></div>
         </div>
@@ -6850,7 +7067,7 @@
             Posisi: ${escapeHtmlSafe(st.posisi)}
           </div>
           <p class="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto pt-2 leading-relaxed">
-            Telah menyelesaikan program pembinaan dan latihan sepak bola di <strong>Badung United Football Academy</strong> dengan penuh dedikasi, disiplin, dan sportivitas.
+            Telah menyelesaikan program pembinaan dan latihan sepak bola di <strong>${safeAcademy}</strong> dengan penuh dedikasi, disiplin, dan sportivitas.
           </p>
         </div>
 
@@ -6864,7 +7081,7 @@
             <img src="${CAP_KERING_LOGO}" alt="Cap Kering Badung United" class="w-24 h-24 object-contain opacity-90" />
           </div>
           <div class="text-right space-y-10">
-            <div>Kepala Pelatih / Pembina,<br/><strong>Badung United Football Academy</strong></div>
+            <div>Kepala Pelatih / Pembina,<br/><strong>${safeAcademy}</strong></div>
             <div class="border-t border-slate-400 pt-1 inline-block min-w-[140px] font-bold text-slate-800">${escapeHtmlSafe(state.settings.defaultCoach)}</div>
           </div>
         </div>
@@ -6872,6 +7089,8 @@
       const m = document.getElementById('piagamModal');
       m.classList.remove('hidden');
       m.classList.add('flex');
+      const undoBtn = document.getElementById('btnUndoLulusFromPiagam');
+      if (undoBtn) undoBtn.classList.toggle('hidden', !canViewFinance());
       if (window.lucide) lucide.createIcons();
     }
 
@@ -6884,7 +7103,7 @@
         return;
       }
       const [logoPng, capPng] = await Promise.all([
-        getAssetPngDataUrl(ACADEMY_LOGO_HD),
+        resolveActiveLogoPngDataUrl(),
         getAssetPngDataUrl(CAP_KERING_LOGO)
       ]);
       const { jsPDF } = window.jspdf;
@@ -6975,18 +7194,18 @@
     function buildCsvText() {
       const headers = ['Nama', 'KU', 'Posisi', 'No_Punggung', 'Hadir', 'Izin', 'Sakit', 'Alpa', 'Persentase_Hadir', 'Teknik', 'Fisik', 'Taktik', 'Mental', 'Rata_Rata', 'Catatan_Pelatih'];
       const lines = [headers.join(',')];
-      state.students.forEach(st => {
+      state.students.filter(st => st && !st.lulus).forEach(st => {
         const att = getStudentAttendanceSummary(st.id);
         const perf = getStudentPerf(st.id);
         const avg = getPerfAverage(perf);
         const row = [
-          `"${st.nama.replace(/"/g, '""')}"`,
-          getStudentKu(st),
-          `"${st.posisi}"`,
-          st.no,
-          att.H, att.I, att.S, att.A, `${att.pct}%`,
+          sanitizeCsvCell(st.nama),
+          sanitizeCsvCell(getStudentKu(st)),
+          sanitizeCsvCell(st.posisi),
+          sanitizeCsvCell(st.no),
+          att.H, att.I, att.S, att.A, sanitizeCsvCell(`${att.pct}%`),
           perf.teknik, perf.fisik, perf.taktik, perf.mental, avg,
-          `"${(perf.note || '').replace(/"/g, '""')}"`
+          sanitizeCsvCell(perf.note || '')
         ];
         lines.push(row.join(','));
       });
@@ -6994,15 +7213,16 @@
     }
 
     function triggerCsvDownload(csvText) {
-      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const withBom = String(csvText || '').startsWith('\uFEFF') ? csvText : ('\uFEFF' + String(csvText || ''));
+      const blob = new Blob([withBom], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'rekap_absensi_rapor_semester.csv';
+      a.download = `rekap_absensi_rapor_semester_${getLocalYmd()}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function exportCsv() {
@@ -7024,11 +7244,12 @@
         showToast('Library PDF gagal dimuat, coba gunakan tombol Cetak.');
         return;
       }
-      const [logoPng, capPng, raporPhotoData] = await Promise.all([
-        getAssetPngDataUrl(ACADEMY_LOGO_HD),
+      const [logoPng, capPng, rawRaporPhoto] = await Promise.all([
+        resolveActiveLogoPngDataUrl(),
         getAssetPngDataUrl(CAP_KERING_LOGO),
         st.foto ? resolveOriginalPhotoDataUrl(st.foto, st.fotoDriveId || '') : Promise.resolve('')
       ]);
+      const raporPhotoData = rawRaporPhoto ? await prepareRaporPhotoJpegDataUrl(rawRaporPhoto, 332, 404) : '';
       const att = getStudentAttendanceSummary(st.id);
       const semLabel = getSemesterLabel(selectedRaporSemester);
       const allMonths = getStudentMonthlyList(st.id, selectedRaporSemester);
@@ -7540,17 +7761,8 @@
       doc.setFontSize(8.5);
       doc.setFont(undefined, 'bold');
       doc.text('RADAR PERFORMA SEMESTER', 51, midY + 7, { align: 'center' });
-      const radarCanvas = document.getElementById('raporRadarChart');
-      if (radarCanvas) {
-        try {
-          const radarImg = radarCanvas.toDataURL('image/png', 1.0);
-          doc.addImage(radarImg, 'PNG', 16, midY + 11, 70, 62);
-        } catch (e) {
-          drawMiniRadar(51, midY + 42, 23, perf);
-        }
-      } else {
-        drawMiniRadar(51, midY + 42, 23, perf);
-      }
+      // Selalu gambar radar vektor presisi agar tidak pernah kosong saat Chart.js belum siap
+      drawMiniRadar(51, midY + 44, 23, perf);
 
       const drawNoteBox = (title, body, y, bg, br, tc) => {
         doc.setFillColor(...bg);
@@ -7719,10 +7931,16 @@
       showToast(res.ok ? `Nilai ${getMonthLabel(selectedPerfMonth)} berhasil disimpan ke server!` : `Nilai ${getMonthLabel(selectedPerfMonth)} tersimpan lokal, menunggu sinyal.`);
     });
 
-    ['perfCoachInput', 'scoreTeknik', 'scoreFisik', 'scoreTaktik', 'scoreMental', 'perfStrengthInput', 'perfImproveInput', 'perfNoteInput']
-      .forEach(id => {
-        document.getElementById(id).addEventListener('input', saveCurrentPerformance);
+    let perfTextDebounceTimer = null;
+    ['scoreTeknik', 'scoreFisik', 'scoreTaktik', 'scoreMental'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => saveCurrentPerformance({ updateChart: true }));
+    });
+    ['perfCoachInput', 'perfStrengthInput', 'perfImproveInput', 'perfNoteInput'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        clearTimeout(perfTextDebounceTimer);
+        perfTextDebounceTimer = setTimeout(() => saveCurrentPerformance({ updateChart: false }), 250);
       });
+    });
 
     document.getElementById('btnGoToRapor').addEventListener('click', () => {
       selectedRaporStudentId = selectedPerfStudentId;
@@ -7811,9 +8029,34 @@
     document.getElementById('inputStudentPhoto').addEventListener('change', e => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+      const fname = String(file.name || '').toLowerCase();
+      const ftype = String(file.type || '').toLowerCase();
+      if (fname.endsWith('.heic') || fname.endsWith('.heif') || ftype.includes('heic') || ftype.includes('heif')) {
+        showToast('Format HEIC (iPhone) belum didukung browser. Ambil screenshot foto lalu pilih hasilnya.');
+        e.target.value = '';
+        return;
+      }
+      const allowedMime = /^image\/(jpeg|jpg|png|webp|gif)$/.test(ftype);
+      const allowedExt = /\.(jpe?g|png|webp|gif)$/.test(fname);
+      if (!allowedMime && !(ftype === '' && allowedExt)) {
+        showToast('Format foto siswa harus JPG, PNG, WEBP, atau GIF.');
+        e.target.value = '';
+        return;
+      }
+      if (file.size > Math.floor(14.5 * 1024 * 1024)) {
+        showToast('Ukuran foto melebihi batas 14,5 MB. Pilih file yang lebih kecil ya.');
+        e.target.value = '';
+        return;
+      }
       const reader = new FileReader();
       reader.onload = ev => {
-        pendingStudentPhoto = ev.target.result;
+        const resUrl = String(ev.target.result || '');
+        if (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(resUrl) || resUrl.length > 20 * 1024 * 1024) {
+          showToast('Format atau ukuran foto tidak valid untuk diunggah ke server.');
+          e.target.value = '';
+          return;
+        }
+        pendingStudentPhoto = resUrl;
         renderStudentPhotoPreview(pendingStudentPhoto);
       };
       reader.readAsDataURL(file);
@@ -7846,6 +8089,12 @@
           kuSelect.classList.add('bg-emerald-50', 'text-emerald-900', 'font-bold', 'cursor-not-allowed');
         }
         hint.textContent = `Otomatis & Terkunci: ${autoKu} (kelahiran ${birthYear}, usia ${yearNow - birthYear} thn di ${yearNow})`;
+      } else {
+        if (kuSelect) {
+          kuSelect.disabled = false;
+          kuSelect.classList.remove('bg-emerald-50', 'text-emerald-900', 'font-bold', 'cursor-not-allowed');
+        }
+        hint.textContent = 'Tanggal lahir di luar rentang otomatis KU-6 s/d KU-20. Pilih KU manual atau periksa tahun lahir.';
       }
     }
 
@@ -7873,18 +8122,22 @@
       let stuPayload;
       if (id) {
         const idx = state.students.findIndex(s => s.id === id);
-        if (idx !== -1) {
-          const existing = state.students[idx];
-          const photoChanged = pendingStudentPhoto !== (existing.foto || '');
-          stuPayload = {
-            ...existing,
-            id, nama, tglLahir, ku, no, posisi, ukuranBaju, alamat, hpOrtu, hpSiswa, sppCustom,
-            foto: pendingStudentPhoto,
-            fotoDriveId: photoChanged ? '' : (existing.fotoDriveId || ''),
-            fotoDownloadUrl: photoChanged ? '' : (existing.fotoDownloadUrl || '')
-          };
-          state.students[idx] = stuPayload;
+        if (idx === -1) {
+          showToast('Data siswa sudah tidak ditemukan (mungkin baru dihapus).');
+          closeStudentModal();
+          renderSiswaView();
+          return;
         }
+        const existing = state.students[idx];
+        const photoChanged = pendingStudentPhoto !== (existing.foto || '');
+        stuPayload = {
+          ...existing,
+          id, nama, tglLahir, ku, no, posisi, ukuranBaju, alamat, hpOrtu, hpSiswa, sppCustom,
+          foto: pendingStudentPhoto,
+          fotoDriveId: photoChanged ? '' : (existing.fotoDriveId || ''),
+          fotoDownloadUrl: photoChanged ? '' : (existing.fotoDownloadUrl || '')
+        };
+        state.students[idx] = stuPayload;
         recordActivity(`Edit data siswa: ${nama}`);
         showToast('Data siswa diperbarui & sedang disimpan...');
       } else {
@@ -7893,6 +8146,7 @@
           id: newId,
           memberNo: '',
           nama, tglLahir, ku, no, posisi, ukuranBaju, jerseyDone: false, alamat, hpOrtu, hpSiswa, sppCustom,
+          sppStartMonth: getLocalYmd().slice(0, 7),
           foto: pendingStudentPhoto
         };
         state.students.push(stuPayload);
@@ -8528,7 +8782,8 @@
 
     function buildMemberPortalQrUrl(memberNo) {
       const clean = String(memberNo || '').trim().toUpperCase();
-      return `https://chimeravarr-crypto.github.io/Bdg-united-FA/izin.html?code=${encodeURIComponent(clean)}`;
+      const base = getLeavePageUrl();
+      return `${base}${base.includes('?') ? '&' : '?'}code=${encodeURIComponent(clean)}`;
     }
 
     function extractMemberCodeFromScan(rawText) {
@@ -8575,9 +8830,15 @@
     }
 
     async function openMemberCardModal(st) {
+      if (!st) return;
       if (!st.memberNo) {
-        st.memberNo = 'BUFA-' + String(Math.floor(100000 + Math.random() * 900000));
-        enqueueOp('upsert_student', { student: st });
+        showToast('Menyinkronkan Kode Member resmi dari server...');
+        await flushOutbox(false);
+        st = state.students.find(s => s.id === st.id) || st;
+        if (!st.memberNo) {
+          showToast('Menunggu Kode Member resmi dari server — pastikan internet aktif lalu coba lagi.');
+          return;
+        }
       }
       activeMemberStudentId = st.id;
       const yearLabel = Math.max(2026, getLocalYear());
@@ -8587,6 +8848,7 @@
       const safeNama = escapeHtmlSafe(String(st.nama || '').toUpperCase());
       const safeCode = escapeHtmlSafe(st.memberNo);
       const safePhoto = safePhotoUrl(st.foto);
+      const activeCardLogo = safePhotoUrl(getActiveLogoSrc()) || ACADEMY_LOGO;
       const numLabel = st.no !== undefined && st.no !== null && String(st.no).trim() !== '' ? String(st.no).trim() : '0';
 
       const preview = document.getElementById('memberCardPreview');
@@ -8621,7 +8883,7 @@
             <!-- Header: Logo + Title + Gold Shield -->
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                <img src="${ACADEMY_LOGO}" alt="Logo" class="w-12 h-12 object-contain shrink-0 drop-shadow-md" />
+                <img src="${activeCardLogo}" alt="Logo" class="w-12 h-12 object-contain shrink-0 drop-shadow-md" />
                 <div class="leading-none min-w-0">
                   <div class="font-extrabold text-[15px] tracking-wide text-white truncate">BADUNG UNITED</div>
                   <div class="font-bold text-[8.5px] tracking-[0.14em] mt-1" style="color:#e5c570;">FOOTBALL ACADEMY</div>
@@ -8843,8 +9105,11 @@
 
       ctx.restore();
 
-      // Header: Academy Logo HD
-      const logoImg = (await loadImgAsync(ACADEMY_LOGO_HD)) || (await loadImgAsync(ACADEMY_LOGO));
+      // Header: Academy Logo HD (mendukung logo kustom yang diunggah Admin)
+      const activeLogoPng = await resolveActiveLogoPngDataUrl();
+      const logoImg = (activeLogoPng ? await loadImgAsync(activeLogoPng) : null)
+        || (await loadImgAsync(ACADEMY_LOGO_HD))
+        || (await loadImgAsync(ACADEMY_LOGO));
       if (logoImg) {
         ctx.drawImage(logoImg, 46, 52, 128, 128);
       }
@@ -9117,13 +9382,25 @@
     }
 
     function markAttendanceByMemberCode(rawCode) {
-      const clean = extractMemberCodeFromScan(rawCode);
+      let clean = extractMemberCodeFromScan(rawCode);
       const resEl = document.getElementById('scannerLastResult');
       if (!clean) return;
-      const st = state.students.find(s => (s.memberNo || '').toUpperCase() === clean);
+      if (/^\d+$/.test(clean)) clean = 'BUFA-' + clean;
+      const activeStudents = state.students.filter(s => s && !s.lulus);
+      let st = activeStudents.find(s => (s.memberNo || '').toUpperCase() === clean);
       if (!st) {
+        const digits = clean.replace(/\D/g, '');
+        if (digits.length >= 4) {
+          const suffixHits = activeStudents.filter(s => String(s.memberNo || '').toUpperCase().endsWith(digits));
+          if (suffixHits.length === 1) st = suffixHits[0];
+        }
+      }
+      if (!st) {
+        const alumniHit = state.students.find(s => s && s.lulus && (s.memberNo || '').toUpperCase() === clean);
         resEl.className = 'text-xs font-semibold text-red-600 min-h-[18px]';
-        resEl.textContent = `Kode "${clean}" tidak ditemukan.`;
+        resEl.textContent = alumniHit
+          ? `${alumniHit.nama} (${alumniHit.memberNo}) sudah berstatus Alumni.`
+          : `Kode "${clean}" tidak ditemukan pada siswa aktif.`;
         return;
       }
       const key = getSessionKey(selectedWeek, selectedSession);
@@ -9278,83 +9555,100 @@
         if (window.createImageBitmap) bitmap = await createImageBitmap(file);
       } catch (e) {}
 
-      if (bitmap) {
-        const nativeHit = await tryNativeBarcodeDetector(bitmap);
-        if (nativeHit) return nativeHit;
-      }
-
-      const img = bitmap || await new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const im = new Image();
-        im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
-        im.onerror = err => { URL.revokeObjectURL(url); reject(err); };
-        im.src = url;
-      });
-
-      const iw = img.width || img.naturalWidth;
-      const ih = img.height || img.naturalHeight;
-
-      const buildCanvas = (sx, sy, sw, sh, maxW, contrastBoost) => {
-        const scale = Math.min(1.5, maxW / Math.max(1, sw));
-        const cw = Math.max(100, Math.round(sw * scale));
-        const ch = Math.max(60, Math.round(sh * scale));
-        const c = document.createElement('canvas');
-        c.width = cw;
-        c.height = ch;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, cw, ch);
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
-        if (contrastBoost) {
-          const imgData = ctx.getImageData(0, 0, cw, ch);
-          const d = imgData.data;
-          let sum = 0;
-          for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          const avg = sum / (d.length / 4);
-          const thresh = avg * 0.88;
-          for (let i = 0; i < d.length; i += 4) {
-            const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            const v = g < thresh ? 0 : 255;
-            d[i] = d[i + 1] = d[i + 2] = v;
-            d[i + 3] = 255;
-          }
-          ctx.putImageData(imgData, 0, 0);
+      try {
+        if (bitmap) {
+          const nativeHit = await tryNativeBarcodeDetector(bitmap);
+          if (nativeHit) return nativeHit;
         }
-        return c;
-      };
 
-      const attempts = [
-        { c: buildCanvas(Math.floor(iw * 0.62), Math.floor(ih * 0.74), Math.ceil(iw * 0.38), Math.ceil(ih * 0.26), 900, false), name: 'qr_br.png' },
-        { c: buildCanvas(0, Math.floor(ih * 0.74), iw, Math.ceil(ih * 0.26), 1600, false), name: 'strip.png' },
-        { c: buildCanvas(0, 0, iw, ih, 1400, false), name: 'full.png' },
-        { c: buildCanvas(0, Math.floor(ih * 0.22), iw, Math.floor(ih * 0.56), 1600, false), name: 'center.png' },
-        { c: buildCanvas(0, Math.floor(ih * 0.74), iw, Math.ceil(ih * 0.26), 1600, true), name: 'strip_bw.png' },
-        { c: buildCanvas(0, 0, iw, ih, 1400, true), name: 'full_bw.png' }
-      ];
-
-      for (const att of attempts) {
-        const qrHit = tryJsQrOnCanvas(att.c);
-        if (qrHit) return qrHit;
-        const nativeHit = await tryNativeBarcodeDetector(att.c);
-        if (nativeHit) return nativeHit;
-      }
-
-      if (window.Html5Qrcode) {
-        const formats = getSupportedBarcodeFormats();
-        const fileScanner = new Html5Qrcode('qrReaderBox', {
-          formatsToSupport: formats,
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-          verbose: false
+        const img = bitmap || await new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const im = new Image();
+          im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
+          im.onerror = err => { URL.revokeObjectURL(url); reject(err); };
+          im.src = url;
         });
-        try { return await fileScanner.scanFile(file, false); } catch (e) {}
+
+        const iw = img.width || img.naturalWidth;
+        const ih = img.height || img.naturalHeight;
+
+        const buildCanvas = (sx, sy, sw, sh, maxW, contrastBoost) => {
+          const scale = Math.min(1.5, maxW / Math.max(1, sw));
+          const cw = Math.max(100, Math.round(sw * scale));
+          const ch = Math.max(60, Math.round(sh * scale));
+          const c = document.createElement('canvas');
+          c.width = cw;
+          c.height = ch;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+          if (contrastBoost) {
+            const imgData = ctx.getImageData(0, 0, cw, ch);
+            const d = imgData.data;
+            let sum = 0;
+            for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const avg = sum / (d.length / 4);
+            const thresh = avg * 0.88;
+            for (let i = 0; i < d.length; i += 4) {
+              const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              const v = g < thresh ? 0 : 255;
+              d[i] = d[i + 1] = d[i + 2] = v;
+              d[i + 3] = 255;
+            }
+            ctx.putImageData(imgData, 0, 0);
+          }
+          return c;
+        };
+
+        const attempts = [
+          { c: buildCanvas(Math.floor(iw * 0.62), Math.floor(ih * 0.74), Math.ceil(iw * 0.38), Math.ceil(ih * 0.26), 900, false), name: 'qr_br.png' },
+          { c: buildCanvas(0, Math.floor(ih * 0.74), iw, Math.ceil(ih * 0.26), 1600, false), name: 'strip.png' },
+          { c: buildCanvas(0, 0, iw, ih, 1400, false), name: 'full.png' },
+          { c: buildCanvas(0, Math.floor(ih * 0.22), iw, Math.floor(ih * 0.56), 1600, false), name: 'center.png' },
+          { c: buildCanvas(0, Math.floor(ih * 0.74), iw, Math.ceil(ih * 0.26), 1600, true), name: 'strip_bw.png' },
+          { c: buildCanvas(0, 0, iw, ih, 1400, true), name: 'full_bw.png' }
+        ];
+
         for (const att of attempts) {
-          const pngFile = await canvasToPngFile(att.c, att.name);
-          if (!pngFile) continue;
-          try { return await fileScanner.scanFile(pngFile, false); } catch (e) {}
+          const qrHit = tryJsQrOnCanvas(att.c);
+          if (qrHit) return qrHit;
+          const nativeHit = await tryNativeBarcodeDetector(att.c);
+          if (nativeHit) return nativeHit;
+        }
+
+        if (window.Html5Qrcode) {
+          let hiddenHost = document.getElementById('adminHiddenDecoderHost');
+          if (!hiddenHost) {
+            hiddenHost = document.createElement('div');
+            hiddenHost.id = 'adminHiddenDecoderHost';
+            hiddenHost.style.display = 'none';
+            document.body.appendChild(hiddenHost);
+          }
+          const formats = getSupportedBarcodeFormats();
+          const fileScanner = new Html5Qrcode('adminHiddenDecoderHost', {
+            formatsToSupport: formats,
+            experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+            verbose: false
+          });
+          try {
+            try { return await fileScanner.scanFile(file, false); } catch (e) {}
+            for (const att of attempts) {
+              const pngFile = await canvasToPngFile(att.c, att.name);
+              if (!pngFile) continue;
+              try { return await fileScanner.scanFile(pngFile, false); } catch (e) {}
+            }
+          } finally {
+            try { await fileScanner.clear(); } catch (e) {}
+          }
+        }
+        throw new Error('NOT_FOUND');
+      } finally {
+        if (bitmap && typeof bitmap.close === 'function') {
+          try { bitmap.close(); } catch (e) {}
         }
       }
-      throw new Error('NOT_FOUND');
     }
 
     document.getElementById('btnCloseMemberModal').addEventListener('click', () => {
@@ -9598,11 +9892,31 @@
           if (!target) return;
           const newPin = await openPinChangeModal(target);
           if (!newPin) return;
-          enqueueOp('reset_user_pin', { userId: target.id, newPin });
-          const flushed = await flushOutbox(false);
-          renderUserList();
-          renderActivityLog();
-          showToast(flushed.ok ? `PIN untuk ${target.username} berhasil diperbarui!` : `Perubahan PIN ${target.username} menunggu sinyal.`);
+          const token = getSessionToken();
+          if (!token) { handleSessionExpired(); return; }
+          updateSyncIndicators('syncing');
+          try {
+            if (syncOutbox.length > 0) await flushOutbox(false);
+            const res = await apiPost({
+              action: 'apply_ops',
+              token,
+              ops: [{ opId: makeOpId(), type: 'reset_user_pin', payload: { userId: target.id, newPin } }]
+            }, 45000);
+            if (res && res.authExpired) { handleSessionExpired(); return; }
+            if (!res || res.ok !== true) {
+              updateSyncIndicators('error');
+              showToast((res && res.error) || 'Gagal mengganti PIN. Pastikan internet aktif.');
+              return;
+            }
+            if (res.state && Array.isArray(res.state.students)) applyServerState(res.state);
+            updateSyncIndicators(syncOutbox.length > 0 ? 'queued' : 'saved');
+            renderUserList();
+            renderActivityLog();
+            showToast(`PIN untuk ${target.username} berhasil diperbarui!`);
+          } catch (err) {
+            updateSyncIndicators('error');
+            showToast(friendlyNetError(err, 'Ganti PIN butuh koneksi internet agar aman.'));
+          }
         });
       });
     }
@@ -9636,14 +9950,34 @@
         showToast('Username sudah dipakai, pilih yang lain.');
         return;
       }
-      enqueueOp('add_user', { nama, username, pin, role });
-      document.getElementById('newUserFullName').value = '';
-      document.getElementById('newUserUsername').value = '';
-      document.getElementById('newUserPin').value = '';
-      const flushed = await flushOutbox(false);
-      renderUserList();
-      renderActivityLog();
-      showToast(flushed.ok ? `Akun ${nama} berhasil ditambahkan!` : `Akun ${nama} menunggu sinyal untuk tersimpan.`);
+      const token = getSessionToken();
+      if (!token) { handleSessionExpired(); return; }
+      updateSyncIndicators('syncing');
+      try {
+        if (syncOutbox.length > 0) await flushOutbox(false);
+        const res = await apiPost({
+          action: 'apply_ops',
+          token,
+          ops: [{ opId: makeOpId(), type: 'add_user', payload: { nama, username, pin, role } }]
+        }, 45000);
+        if (res && res.authExpired) { handleSessionExpired(); return; }
+        if (!res || res.ok !== true) {
+          updateSyncIndicators('error');
+          showToast((res && res.error) || 'Gagal menambah akun baru.');
+          return;
+        }
+        document.getElementById('newUserFullName').value = '';
+        document.getElementById('newUserUsername').value = '';
+        document.getElementById('newUserPin').value = '';
+        if (res.state && Array.isArray(res.state.students)) applyServerState(res.state);
+        updateSyncIndicators(syncOutbox.length > 0 ? 'queued' : 'saved');
+        renderUserList();
+        renderActivityLog();
+        showToast(`Akun ${nama} berhasil ditambahkan!`);
+      } catch (err) {
+        updateSyncIndicators('error');
+        showToast(friendlyNetError(err, 'Menambah akun baru butuh koneksi internet agar PIN terenkripsi di server.'));
+      }
     });
 
     document.getElementById('btnClearLog').addEventListener('click', async () => {
@@ -9687,8 +10021,13 @@
       updateSyncIndicators('syncing', 'Menghubungkan ke server akademi...');
 
       try {
+        const prevUser = getCurrentUser();
         const res = await apiPost({ action: 'login', username: uname, pin }, 45000);
         if (res && res.ok === true && res.token && res.user) {
+          if (syncOutbox.length > 0 && (!prevUser || prevUser.id !== res.user.id)) {
+            syncOutbox = [];
+            saveOutbox(syncOutbox);
+          }
           setSessionAuth(res.token, res.user);
           if (res.state && Array.isArray(res.state.students)) {
             applyServerState(res.state);
@@ -9728,6 +10067,18 @@
         showToast('Menyimpan perubahan terakhir sebelum keluar...');
         await flushOutbox(false);
       }
+      if (syncOutbox.length > 0) {
+        const forceLeave = await openAppConfirm(
+          'Ada Perubahan Belum Terkirim',
+          `Masih ada ${syncOutbox.length} perubahan yang belum terkirim ke server. Jika Anda keluar sekarang, perubahan tersebut akan dibatalkan agar tidak tercampur dengan akun berikutnya. Tetap keluar?`,
+          'Tetap Keluar'
+        );
+        if (!forceLeave) return;
+      }
+      if (outboxFlushTimer) { clearTimeout(outboxFlushTimer); outboxFlushTimer = null; }
+      syncOutbox = [];
+      saveOutbox(syncOutbox);
+      try { localStorage.removeItem(OUTBOX_KEY); } catch (e) {}
       if (token) {
         apiPost({ action: 'logout', token }, 10000).catch(() => {});
       }
@@ -9784,10 +10135,11 @@
       const mKeys = Object.keys(d.monthlyMap || {}).sort((a, b) => a.localeCompare(b));
       const printedAt = formatDobId(getLocalYmd());
       const curU = getCurrentUser();
+      const activeKasLogo = safePhotoUrl(getActiveLogoSrc()) || ACADEMY_LOGO;
       area.innerHTML = `
         <div class="border-b-2 border-emerald-700 pb-4 flex items-center justify-between gap-4">
           <div class="flex items-center gap-3">
-            <img src="${ACADEMY_LOGO}" alt="Logo" class="w-14 h-14 object-contain" />
+            <img src="${activeKasLogo}" alt="Logo" class="w-14 h-14 object-contain" />
             <div>
               <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Laporan Keuangan Kas</div>
               <h2 class="text-xl font-extrabold text-slate-900">${escapeHtmlSafe(state.settings.academyName)}</h2>
@@ -9883,7 +10235,12 @@
       if (window.lucide) lucide.createIcons();
     });
 
+    function cleanupKasPrintState() {
+      document.body.classList.remove('printing-kas-report');
+    }
+
     document.getElementById('btnCloseKasReport').addEventListener('click', () => {
+      cleanupKasPrintState();
       const m = document.getElementById('kasReportModal');
       m.classList.add('hidden');
       m.classList.remove('flex');
@@ -9891,8 +10248,16 @@
 
     document.getElementById('btnExecutePrintKas').addEventListener('click', () => {
       document.body.classList.add('printing-kas-report');
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        cleanupKasPrintState();
+        window.removeEventListener('afterprint', finish);
+      };
+      window.addEventListener('afterprint', finish, { once: true });
+      setTimeout(finish, 60000);
       window.print();
-      setTimeout(() => document.body.classList.remove('printing-kas-report'), 800);
     });
 
     function openAppConfirm(title, message, okLabel = 'Ya, Lanjutkan') {
@@ -9958,24 +10323,13 @@
         };
 
         const trySubmit = () => {
-          const val = secretInput ? secretInput.value : '';
+          const val = secretInput ? secretInput.value.trim() : '';
           if (!val) {
             if (secretErr) {
               secretErr.textContent = 'Masukkan kata sandi terlebih dahulu.';
               secretErr.classList.remove('hidden');
             }
             if (secretInput) secretInput.focus();
-            return;
-          }
-          if (sha256Hex(ACTION_GUARD_SALT + val) !== ACTION_GUARD_HASH) {
-            if (secretErr) {
-              secretErr.textContent = 'Kata sandi tidak sesuai.';
-              secretErr.classList.remove('hidden');
-            }
-            if (secretInput) {
-              secretInput.value = '';
-              secretInput.focus();
-            }
             return;
           }
           cleanup({ ok: true, password: val });
@@ -10120,7 +10474,14 @@
       showToast(`Transaksi kas (${type}) dicatat & sedang disimpan ke server...`);
     });
 
+    function cleanupPiagamPrintState() {
+      document.body.classList.remove('printing-piagam');
+      const styleEl = document.getElementById('piagamDynamicPageStyle');
+      if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
+    }
+
     document.getElementById('btnClosePiagamModal').addEventListener('click', () => {
+      cleanupPiagamPrintState();
       const m = document.getElementById('piagamModal');
       m.classList.add('hidden');
       m.classList.remove('flex');
@@ -10138,14 +10499,20 @@
       }
       styleEl.textContent = '@media print { @page { size: A4 landscape; margin: 6mm; } }';
       document.body.classList.add('printing-piagam');
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        cleanupPiagamPrintState();
+        window.removeEventListener('afterprint', finish);
+      };
+      window.addEventListener('afterprint', finish, { once: true });
+      setTimeout(finish, 60000);
       window.print();
-      setTimeout(() => {
-        document.body.classList.remove('printing-piagam');
-        if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
-      }, 800);
     });
     document.getElementById('btnUndoLulusFromPiagam').addEventListener('click', () => {
       if (!activePiagamStudentId) return;
+      cleanupPiagamPrintState();
       const m = document.getElementById('piagamModal');
       m.classList.add('hidden');
       m.classList.remove('flex');

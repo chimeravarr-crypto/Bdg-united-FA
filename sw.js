@@ -6,8 +6,11 @@
    - TIDAK PERNAH meng-cache endpoint API Google Apps Script / Drive
    ========================================================================== */
 
-const CACHE_NAME = 'bufa-static-v7';
+const CACHE_NAME = 'bufa-static-v8';
 const PRECACHE_URLS = [
+  './assets/admin-tailwind.css',
+  './assets/daftar.css?v=8',
+  './assets/izin.css?v=8',
   './assets/pwa-install.js',
   './assets/logo-128.webp',
   './assets/logo-256.webp',
@@ -66,7 +69,7 @@ self.addEventListener('fetch', event => {
             caches.open(CACHE_NAME).then(c => c.put(req, clone)).catch(() => {});
           }
           return res;
-        });
+        }).catch(() => Response.error());
       })
     );
     return;
@@ -82,6 +85,6 @@ self.addEventListener('fetch', event => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req).then(r => r || Response.error()))
   );
 });
